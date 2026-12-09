@@ -471,7 +471,31 @@ async function publishAdFacebookApi(){const items=getSelectedAdLaptops();if(!ite
 async function createPaidAdDraft(){const items=getSelectedAdLaptops();if(!items.length){alert('Select at least one In Stock laptop.');return;}const link=($('adWebsite')?.value||'').trim();if(!/^https:\/\//i.test(link)){alert('Enter a public HTTPS product or website URL. Meta Ads needs a public destination link.');return;}if(!getAdPrimaryImage()){alert('Upload a photo for at least one selected laptop before creating the paid ad.');return;}if(!confirm('Create a PAUSED Meta campaign with a total budget of ₹1,000 for 30 days? It will not spend until you review and activate it in Ads Manager.'))return;try{const j=await adApiRequest('/api/ads/facebook/paid-draft',{message:buildAdMessage(),image:getAdPrimaryImage(),link});alert(`Paused campaign created. Campaign: ${j.campaignId}\nAd set: ${j.adsetId}\nAd: ${j.adId}\nBudget: ₹${j.budgetINR} / ${j.durationDays} days\nReview targeting and activate in Meta Ads Manager.`);}catch(e){alert('Paid ad draft failed: '+e.message);}}
 function showView(id){if(!currentRole)return;if(currentRole==='employee'&&id!=='customerFinder')return;document.querySelectorAll('.view').forEach(x=>x.classList.add('hidden'));$(id).classList.remove('hidden');document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.view===id));$('laptopFormSection').classList.add('hidden');if(id==='stockin')renderStockInForm();if(id==='challan'){refreshChallanLaptopOptions();refreshCustomerDropdown();if(!$('dcDate').value)$('dcDate').value=todayISO()}if(id==='quotation'){refreshQuotationCustomers();renderQuotationRegister();if(!$('qNumber').value)resetQuotation()}if(id==='invoices'){refreshInvoicePartyOptions();refreshInvoiceLaptopOptions();refreshInvoiceReferenceOptions();renderInvoices();if(!$('invoiceNumber').value)resetInvoiceForm()}if(id==='customers')renderCustomers();if(id==='stockout'){renderStockOutForm();renderOutTable()}if(id==='reports'){renderReports();if(currentRole==='admin'){renderTransactionFlow();renderLaptopHistory()}}if(id==='dashboard'){renderDashboard();renderDashboardTracking();}if(id==='inventory')renderInventory();if(id==='customerFinder'){refreshDynamicOptions();renderCustomerFinder()}if(id==='advertising'){renderAdLaptopList();previewAdMessage();loadAdApiSettings()}if(id==='employees')renderEmployees();if(id==='employeeLaptops'){populateEmployeeLaptopBranches();renderEmployeeLaptops();}if(id==='couriers')renderCouriers();if(id==='payroll'){renderPayrollEmployees();renderPayroll()}if(id==='tally'){renderTallyCentre()}}
 document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
-$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginMessage').textContent='Connecting to database…';if(!supabaseClient){$('loginMessage').textContent='Supabase is not configured. Add your Project URL and Publishable key in app.js, then upload the file again.';return}const email=$('loginUsername').value.trim(),password=$('loginPassword').value;try{const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});if(error)throw error;await finishSupabaseLogin(data.user)}catch(err){console.error(err);try{await supabaseClient.auth.signOut()}catch(signOutError){console.warn('Could not clear failed sign-in session',signOutError)}$('appShell').classList.add('hidden');$('loginPage').classList.remove('hidden');currentRole=null;remoteSyncEnabled=false;$('loginMessage').textContent=err.message||'Sign-in failed. Check your email, password, and Supabase setup.'}});
+// Explicitly expose the post-login routine so the login submit handler can always reach it.
+window.finishSupabaseLogin = async function(user){
+  currentRole=await getCurrentUserRole(user);
+  remoteSyncEnabled=false;
+  await loadCollectionsFromDatabase();
+  installStorageSync();
+  remoteSyncEnabled=true;
+  $('loginMessage').textContent='';
+  $('loginPage').classList.add('hidden');
+  $('appShell').classList.remove('hidden');
+  $('userBadge').textContent=`Signed in: ${currentRole} (${user.email||''})`;
+  document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('hidden',currentRole==='employee'&&b.dataset.view!=='customerFinder'));
+  document.querySelectorAll('.admin-only').forEach(el=>el.classList.toggle('hidden',currentRole!=='admin'));
+  showView(currentRole==='employee'?'customerFinder':'dashboard');
+  renderAll();
+  renderDashboardTracking();
+  renderCustomers();
+  refreshCustomerDropdown();
+  renderReplacementModule();
+  if(typeof renderQuotationRegister==='function')renderQuotationRegister();
+  if(typeof renderChallanTable==='function')renderChallanTable();
+  showDatabaseMessage('Connected to Supabase.');
+};
+
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginMessage').textContent='Connecting to database…';if(!supabaseClient){$('loginMessage').textContent='Supabase is not configured. Add your Project URL and Publishable key in app.js, then upload the file again.';return}const email=$('loginUsername').value.trim(),password=$('loginPassword').value;try{const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});if(error)throw error;await window.finishSupabaseLogin(data.user)}catch(err){console.error(err);try{await supabaseClient.auth.signOut()}catch(signOutError){console.warn('Could not clear failed sign-in session',signOutError)}$('appShell').classList.add('hidden');$('loginPage').classList.remove('hidden');currentRole=null;remoteSyncEnabled=false;$('loginMessage').textContent=err.message||'Sign-in failed. Check your email, password, and Supabase setup.'}});
 async function logout(){remoteSyncEnabled=false;currentRole=null;if(supabaseClient)await supabaseClient.auth.signOut();$('appShell').classList.add('hidden');$('loginPage').classList.remove('hidden');$('loginForm').reset();$('loginMessage').textContent=''}
 function openForm(id=null){if(currentRole!=='admin')return;editingId=id;const item=laptops.find(x=>x.id===id);$('laptopFormSection').classList.remove('hidden');$('formTitle').textContent=item?'Edit Laptop':'Add New Laptop';$('formMessage').textContent='';$('laptopForm').reset();$('purchaseDate').value=todayISO();refreshDynamicOptions();if(item)FIELDS.forEach(k=>{if($(k))$(k).value=item[k]??''});$('laptopFormSection').scrollIntoView({behavior:'smooth',block:'start'})}
 function closeForm(){$('laptopFormSection').classList.add('hidden');editingId=null}
@@ -1435,22 +1459,12 @@ function invoiceFinancialYear(date=new Date()){
   const d=date instanceof Date?date:new Date(date+'T00:00:00');const y=d.getFullYear(),start=d.getMonth()>=3?y:y-1;return String(start).slice(-2)+'-'+String(start+1).slice(-2);
 }
 function invoiceNextNumber(type){
-  if(type==='purchase'){
-    let max=0;
-    invoices.filter(x=>x.type==='purchase').forEach(x=>{const m=String(x.number||'').match(/(\d+)$/);if(m)max=Math.max(max,Number(m[1]));});
-    return 'DE/PUR/'+String(max+1).padStart(4,'0');
-  }
-  // Sales invoice series confirmed by the user: start at DE/173/27-28.
-  // Existing invoices are scanned so the next number is never reused.
-  const fy='27-28', re=new RegExp('^DE/(\\d+)/'+fy.replace('-','\\-')+'$','i');
-  let max=172;
-  invoices.filter(x=>x.type==='sales').forEach(x=>{
-    const m=String(x.number||'').match(re);
-    if(m)max=Math.max(max,Number(m[1])||0);
-  });
-  let candidate;
-  do{max++;candidate=`DE/${String(max).padStart(3,'0')}/${fy}`;}
-  while(invoices.some(x=>x.type==='sales'&&String(x.number||'').toLowerCase()===candidate.toLowerCase()));
+  if(type==='purchase'){let max=0;invoices.filter(x=>x.type==='purchase').forEach(x=>{const m=String(x.number||'').match(/(\d+)$/);if(m)max=Math.max(max,Number(m[1]));});return 'DE/PUR/'+String(max+1).padStart(4,'0');}
+  // The supplied last sales invoice is DE/173/26-27. Continue that financial-year series.
+  const fy=invoiceFinancialYear(new Date()),re=new RegExp('^DE/(\\d+)/'+fy.replace('-','\\-')+'$','i');
+  let max=fy==='26-27'?173:0;
+  invoices.filter(x=>x.type==='sales').forEach(x=>{const m=String(x.number||'').match(re);if(m)max=Math.max(max,Number(m[1])||0);});
+  let candidate;do{max++;candidate=`DE/${String(max).padStart(3,'0')}/${fy}`;}while(invoices.some(x=>x.type==='sales'&&String(x.number||'').toLowerCase()===candidate.toLowerCase()));
   return candidate;
 }
 function refreshInvoicePartyOptions(){
@@ -1597,7 +1611,7 @@ function printInvoiceRecord(x){
   const sellerState='Karnataka, Code : 29';
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Tax Invoice ${esc(x.number||'')}</title>
   <style>
-  *{box-sizing:border-box}html,body{margin:0;padding:0;color:#111;font:10px Arial,Helvetica,sans-serif}.page{width:190mm;min-height:270mm;margin:8mm auto;padding:0;position:relative}.title{text-align:center;font-size:16px;font-weight:bold;margin:0 0 7px}table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{border:1px solid #555;padding:4px 5px;vertical-align:top;overflow-wrap:anywhere}.meta td{height:25px}.seller{font-size:11px;line-height:1.4}.seller strong{font-size:15px}.buyer{font-size:11px;line-height:1.45}.items{margin-top:0}.items th{text-align:center;font-weight:normal;height:34px}.items td{height:25px}.items .description{font-size:11px;line-height:1.4}.center{text-align:center}.num{text-align:right;white-space:nowrap}.taxrow td{height:23px;border-top:0;border-bottom:0}.taxlabel{text-align:right;font-style:italic;font-weight:bold}.totalrow td{font-weight:bold;height:24px}.amount-words{border:1px solid #555;border-top:0;padding:6px;min-height:31px;font-size:10px}.footer{display:grid;grid-template-columns:1fr 1fr;border:1px solid #555;border-top:0;min-height:116px}.leftfoot{padding:6px;border-right:1px solid #555;display:flex;flex-direction:column;justify-content:space-between;line-height:1.35}.rightfoot{padding:6px;display:flex;flex-direction:column;justify-content:space-between;line-height:1.35}.bank{line-height:1.35}.sign{height:50px;display:flex;align-items:flex-end;justify-content:flex-end;text-align:right;font-weight:bold}.computer{text-align:center;margin-top:8px;font-size:11px}.payment-summary{margin-top:0;font-size:9px}.payment-summary td{width:25%;height:30px}.taxsummary{margin-top:0;font-size:9px}.taxsummary th{font-weight:normal;text-align:center}.taxsummary td{height:20px}.taxwords{border-top:0;padding:6px 2px;font-size:10px}.muted{color:#333}@page{size:A4;margin:10mm}@media print{.page{width:auto;min-height:0;margin:0}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+  *{box-sizing:border-box}html,body{margin:0;padding:0;color:#111;font:10px Arial,Helvetica,sans-serif}.page{width:190mm;min-height:270mm;margin:8mm auto;padding:0;position:relative}.title{text-align:center;font-size:16px;font-weight:bold;margin:0 0 7px}table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{border:1px solid #555;padding:4px 5px;vertical-align:top;overflow-wrap:anywhere}.meta td{height:25px}.seller{font-size:11px;line-height:1.4}.seller strong{font-size:15px}.buyer{font-size:11px;line-height:1.45}.items{margin-top:0}.items th{text-align:center;font-weight:normal;height:34px}.items td{height:25px}.items .description{font-size:11px;line-height:1.4}.center{text-align:center}.num{text-align:right;white-space:nowrap}.taxrow td{height:23px;border-top:0;border-bottom:0}.taxlabel{text-align:right;font-style:italic;font-weight:bold}.totalrow td{font-weight:bold;height:24px}.amount-words{border:1px solid #555;border-top:0;padding:6px;min-height:31px;font-size:10px}.footer{display:grid;grid-template-columns:1fr 1fr;border:1px solid #555;border-top:0;min-height:116px}.leftfoot{padding:6px;border-right:1px solid #555;display:flex;flex-direction:column;justify-content:space-between;line-height:1.35}.rightfoot{padding:6px;display:flex;flex-direction:column;justify-content:space-between;line-height:1.35}.bank{line-height:1.35}.sign{height:50px;display:flex;align-items:flex-end;justify-content:flex-end;text-align:right;font-weight:bold}.computer{text-align:center;margin-top:8px;font-size:11px}.taxsummary{margin-top:0;font-size:9px}.taxsummary th{font-weight:normal;text-align:center}.taxsummary td{height:20px}.taxwords{border-top:0;padding:6px 2px;font-size:10px}.muted{color:#333}@page{size:A4;margin:10mm}@media print{.page{width:auto;min-height:0;margin:0}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
   </style></head><body><div class="page"><div class="title">${x.type==='purchase'?'Purchase Invoice Record':'Tax Invoice'}</div>
   <table class="meta"><colgroup><col style="width:50%"><col style="width:24%"><col style="width:26%"></colgroup>
   <tr><td rowspan="4"><div class="seller"><strong>Dos Electronics</strong><br>No 874 , 19th Main<br>Banashankari II Stage<br>Bangalore 560070<br>GSTIN/UIN: 29ABPPC7860A1ZM<br>State Name : Karnataka, Code : 29<br>E-Mail : shekhar.shc@gmail.com</div></td><td><b>Invoice No.</b><br>${esc(x.number||'')}</td><td><b>Dated</b><br>${dateText(x.date)}</td></tr>
@@ -1609,7 +1623,6 @@ function printInvoiceRecord(x){
   <table class="items"><colgroup><col style="width:5%"><col style="width:47%"><col style="width:10%"><col style="width:12%"><col style="width:11%"><col style="width:6%"><col style="width:9%"></colgroup>
   <thead><tr><th>Sl<br>No.</th><th>Description of Goods</th><th>HSN/SAC</th><th>Quantity</th><th>Rate</th><th>per</th><th>Amount</th></tr></thead><tbody>${rows}${taxRows}<tr class="totalrow"><td></td><td colspan="2" class="num">Total</td><td class="num">${fmt(qtyTotal)} nos</td><td></td><td></td><td class="num">₹ ${fmt(a.total)}</td></tr></tbody></table>
   <div class="amount-words">Amount Chargeable (in words)<br><b>INR ${esc(totalWords)} Only</b><span style="float:right;font-style:italic">E. &amp; O.E</span></div>
-  <table class="payment-summary"><tr><td><b>Payment Status</b><br>${esc(x.status||'Unpaid')}</td><td><b>Amount Received</b><br>₹ ${fmt(x.paid||0)}</td><td><b>Payment Mode</b><br>${esc(x.paymentMode||'')}</td><td><b>Outstanding Balance</b><br>₹ ${fmt(Math.max(0,Number(x.balance??(Number(a.total||0)-Number(x.paid||0)))||0))}</td></tr></table>
   <table class="taxsummary"><thead>${taxSummaryHead}</thead><tbody>${taxSummaryRows}<tr class="totalrow"><td>Total</td><td class="num">${fmt(a.subtotal)}</td>${taxSummaryTotalCells}</tr></tbody></table>
   <div class="taxwords">Tax Amount (in words) : &nbsp; <b>INR ${esc(taxWords)} Only</b></div>
   <div class="footer"><div class="leftfoot"><div><b>Declaration</b><br>We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.</div><div class="small"> </div></div><div class="rightfoot"><div class="bank"><b>Company's Bank Details</b><br>A/c Holder's Name : &nbsp; <b>Doselectronics</b><br>Bank Name &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; : &nbsp; <b>Axis Bank</b><br>A/c No. &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; : &nbsp; <b>913020010633277</b><br>Branch &amp; IFS Code: &nbsp; <b>Banashankari &amp; UTIB0000102</b></div><div class="sign">for Dos Electronics<br>Authorised Signatory</div></div></div>
