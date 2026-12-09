@@ -103,9 +103,12 @@ Delivery: Subject to availability</textarea></div></div>
     <div class="field"><label id="invoicePartyLabel">Customer *</label><select id="invoiceParty" required></select></div><div class="field hidden" id="invoiceSupplierWrap"><label>Supplier Name *</label><input id="invoiceSupplierName" placeholder="Enter supplier / vendor name"></div>
     <div class="field"><label>Buyer / Supplier Address</label><textarea id="invoicePartyAddress" rows="2" placeholder="Address printed on invoice"></textarea></div>
     <div class="field"><label>Buyer / Supplier GSTIN</label><input id="invoicePartyGSTIN" placeholder="GSTIN / UIN"></div>
+    <div class="field"><label>Buyer / Supplier State</label><input id="invoiceBuyerState" placeholder="e.g. Telangana"></div>
+    <div class="field"><label>State Code</label><input id="invoiceBuyerStateCode" maxlength="2" inputmode="numeric" placeholder="e.g. 36"></div>
     <div class="field"><label>Delivery Note</label><input id="invoiceDeliveryNote" placeholder="Delivery note"></div>
     <div class="field"><label>Mode / Terms of Payment</label><input id="invoicePaymentTerms" placeholder="e.g. Immediate / 30 days"></div>
-    <div class="field"><label>Reference No. &amp; Date / PO Reference</label><input id="invoiceReference" list="invoiceReferenceOptions" placeholder="DC number / Quotation number / PO reference"><datalist id="invoiceReferenceOptions"></datalist></div>
+    <div class="field"><label>Reference No. &amp; Date / PO Reference</label><input id="invoiceReference" list="invoiceReferenceOptions" placeholder="DC number / Quotation number / PO reference"><datalist id="invoiceReferenceOptions"></datalist><div class="tools" style="margin-top:6px"><button class="light" type="button" onclick="loadInvoiceFromDeliveryChallan()">Load Delivery Challan</button><button class="light" type="button" onclick="loadInvoiceFromQuotation()">Load Quotation</button></div></div>
+    <div class="field"><label>Reference Date</label><input id="invoiceReferenceDate" type="date"></div>
     <div class="field"><label>Other References</label><input id="invoiceOtherReferences"></div>
     <div class="field"><label>Buyer's Order No.</label><input id="invoiceBuyerOrderNo"></div>
     <div class="field"><label>Buyer's Order Date</label><input id="invoiceBuyerOrderDate" type="date"></div>
@@ -115,11 +118,15 @@ Delivery: Subject to availability</textarea></div></div>
     <div class="field"><label>Destination</label><input id="invoiceDestination"></div>
     <div class="field" style="grid-column:1/-1"><label>Terms of Delivery</label><input id="invoiceTermsDelivery"></div>
     <div class="field"><label>Due Date</label><input id="invoiceDueDate" type="date"></div>
-    <div class="field"><label>GST Type</label><select id="invoiceTaxType"><option value="intra">CGST + SGST (18%)</option><option value="inter">IGST (18%)</option><option value="none">No GST</option></select></div>
+    <div class="field"><label>GST Type</label><select id="invoiceTaxType"><option value="intra">CGST + SGST</option><option value="inter">IGST</option><option value="none">No GST</option></select><small class="muted">Suggested from buyer state code. Verify place of supply before saving.</small></div>
     <div class="field"><label>Payment Status</label><select id="invoiceStatus"><option>Unpaid</option><option>Partially Paid</option><option>Paid</option></select></div>
     <div class="field"><label>Amount Received / Paid (₹)</label><input id="invoicePaid" type="number" min="0" step=".01" value="0"></div>
+    <div class="field"><label>Payment Date</label><input id="invoicePaymentDate" type="date"></div>
+    <div class="field"><label>Payment Mode</label><select id="invoicePaymentMode"><option value="">Select payment mode</option><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Card</option><option>Credit</option><option>Other</option></select></div>
+    <div class="field"><label>Payment Reference / UTR</label><input id="invoicePaymentReference" placeholder="UPI transaction ID / UTR / cheque no."></div>
   </div>
-  <div class="formactions"><button class="light" type="button" onclick="addInvoiceItem()">＋ Add Item</button></div>
+  <div class="formgrid" style="margin-bottom:12px"><div class="field"><label>Add Laptop from Laptop Register</label><select id="invoiceLaptopPicker"><option value="">Select laptop by serial number</option></select></div><div class="field" style="justify-content:end"><button class="light" type="button" onclick="addSelectedLaptopToInvoice()">＋ Add Selected Laptop</button></div></div>
+  <div class="formactions"><button class="light" type="button" onclick="addInvoiceItem()">＋ Add Manual Item / Rental / Service</button></div><p class="note">Adding a laptop here only adds it to the invoice. It does not change stock status; use Delivery Challan / Stock Movement for dispatch and stock updates.</p>
   <div id="invoiceItems"></div><div id="invoiceTotals" class="panel"></div>
   <div class="field"><label>Notes</label><textarea id="invoiceNotes" rows="2" placeholder="Payment terms, delivery details or notes"></textarea></div>
   <div class="formactions"><button class="primary" type="button" onclick="saveInvoice()">Save Invoice</button><button class="green" type="button" onclick="printCurrentInvoice()">Print / Save as PDF</button><button class="light" type="button" onclick="resetInvoiceForm()">Clear Form</button></div>

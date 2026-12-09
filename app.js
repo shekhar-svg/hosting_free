@@ -110,7 +110,7 @@ function exportCustomersExcel(){
 $('customerForm')?.addEventListener('submit',e=>{e.preventDefault();if(currentRole!=='admin')return;const id=$('customerEditId').value,name=$('customerNameInput').value.trim(),address=$('customerAddressInput').value.trim();if(!name||!address){alert('Please enter customer name and address.');return}if(customers.some(x=>x.name.toLowerCase()===name.toLowerCase()&&x.id!==id)){if(!confirm('A customer with this name already exists. Save another record?'))return}const item={id:id||makeId('CUS'),name,phone:$('customerPhoneInput').value.trim(),email:$('customerEmailInput').value.trim(),gstin:$('customerGSTInput').value.trim(),address};customers=id?customers.map(x=>x.id===id?item:x):[item,...customers];if(writeStore(CUSTOMER_KEY,customers)){resetCustomerForm();renderCustomers();refreshCustomerDropdown();alert('Customer saved successfully.')}});
 $('dcCustomer')?.addEventListener('change',fillChallanCustomer);
 function makeId(prefix){return prefix+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7)}
-const INVOICE_DETAIL_FIELDS=['deliveryNote','paymentTerms','otherReferences','buyerOrderNo','buyerOrderDate','dispatchDocNo','deliveryNoteDate','dispatchedThrough','destination','termsDelivery'];
+const INVOICE_DETAIL_FIELDS=['deliveryNote','paymentTerms','referenceDate','otherReferences','buyerOrderNo','buyerOrderDate','dispatchDocNo','deliveryNoteDate','dispatchedThrough','destination','termsDelivery','paymentDate','paymentMode','paymentReference'];
 function invoiceDetailValues(){const out={};INVOICE_DETAIL_FIELDS.forEach(k=>{const el=$('invoice'+k[0].toUpperCase()+k.slice(1));out[k]=el?el.value.trim():''});return out;}
 function setInvoiceDetailValues(x={}){INVOICE_DETAIL_FIELDS.forEach(k=>{const el=$('invoice'+k[0].toUpperCase()+k.slice(1));if(el)el.value=x[k]||'';});}
 function safeMoney(v){return Number(v||0).toLocaleString('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2})}
@@ -469,7 +469,7 @@ function getAdPrimaryImage(){const x=getSelectedAdLaptops().find(l=>adLaptopPhot
 async function sendAdWhatsAppApi(){const items=getSelectedAdLaptops();if(!items.length){alert('Select at least one In Stock laptop.');return;}const numbers=($('adWhatsAppRecipients')?.value||'').split(',').map(x=>x.trim()).filter(Boolean);if(!numbers.length){alert('Enter at least one WhatsApp number with country code.');return;}if(!$('adConsentConfirm')?.checked){alert('Confirm that every recipient has opted in to promotional WhatsApp messages.');return;}if(!confirm(`Send the approved Dos Electronics marketing template to ${numbers.length} recipient(s)?`))return;const image=getAdPrimaryImage();let sent=0;try{for(const to of numbers){await adApiRequest('/api/ads/whatsapp',{to,message:buildAdMessage(),parameters:[buildAdMessage()],image});sent++;}alert(`WhatsApp API accepted ${sent} message(s). Check delivery status in WhatsApp Manager.`);}catch(e){alert('WhatsApp send stopped: '+e.message+(sent?`\nAccepted before error: ${sent}`:''));}}
 async function publishAdFacebookApi(){const items=getSelectedAdLaptops();if(!items.length){alert('Select at least one In Stock laptop.');return;}if(!confirm('Publish this selected-laptop advertisement to your connected Dos Electronics Facebook Page now?'))return;try{const j=await adApiRequest('/api/ads/facebook/publish',{message:buildAdMessage(),image:getAdPrimaryImage()});alert('Facebook Page post created. Post ID: '+(j.postId||'accepted'));}catch(e){alert('Facebook publishing failed: '+e.message);}}
 async function createPaidAdDraft(){const items=getSelectedAdLaptops();if(!items.length){alert('Select at least one In Stock laptop.');return;}const link=($('adWebsite')?.value||'').trim();if(!/^https:\/\//i.test(link)){alert('Enter a public HTTPS product or website URL. Meta Ads needs a public destination link.');return;}if(!getAdPrimaryImage()){alert('Upload a photo for at least one selected laptop before creating the paid ad.');return;}if(!confirm('Create a PAUSED Meta campaign with a total budget of ₹1,000 for 30 days? It will not spend until you review and activate it in Ads Manager.'))return;try{const j=await adApiRequest('/api/ads/facebook/paid-draft',{message:buildAdMessage(),image:getAdPrimaryImage(),link});alert(`Paused campaign created. Campaign: ${j.campaignId}\nAd set: ${j.adsetId}\nAd: ${j.adId}\nBudget: ₹${j.budgetINR} / ${j.durationDays} days\nReview targeting and activate in Meta Ads Manager.`);}catch(e){alert('Paid ad draft failed: '+e.message);}}
-function showView(id){if(!currentRole)return;if(currentRole==='employee'&&id!=='customerFinder')return;document.querySelectorAll('.view').forEach(x=>x.classList.add('hidden'));$(id).classList.remove('hidden');document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.view===id));$('laptopFormSection').classList.add('hidden');if(id==='stockin')renderStockInForm();if(id==='challan'){refreshChallanLaptopOptions();refreshCustomerDropdown();if(!$('dcDate').value)$('dcDate').value=todayISO()}if(id==='quotation'){refreshQuotationCustomers();renderQuotationRegister();if(!$('qNumber').value)resetQuotation()}if(id==='invoices'){refreshInvoicePartyOptions();renderInvoices();if(!$('invoiceNumber').value)resetInvoiceForm()}if(id==='customers')renderCustomers();if(id==='stockout'){renderStockOutForm();renderOutTable()}if(id==='reports'){renderReports();if(currentRole==='admin'){renderTransactionFlow();renderLaptopHistory()}}if(id==='dashboard'){renderDashboard();renderDashboardTracking();}if(id==='inventory')renderInventory();if(id==='customerFinder'){refreshDynamicOptions();renderCustomerFinder()}if(id==='advertising'){renderAdLaptopList();previewAdMessage();loadAdApiSettings()}if(id==='employees')renderEmployees();if(id==='employeeLaptops'){populateEmployeeLaptopBranches();renderEmployeeLaptops();}if(id==='couriers')renderCouriers();if(id==='payroll'){renderPayrollEmployees();renderPayroll()}if(id==='tally'){renderTallyCentre()}}
+function showView(id){if(!currentRole)return;if(currentRole==='employee'&&id!=='customerFinder')return;document.querySelectorAll('.view').forEach(x=>x.classList.add('hidden'));$(id).classList.remove('hidden');document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.view===id));$('laptopFormSection').classList.add('hidden');if(id==='stockin')renderStockInForm();if(id==='challan'){refreshChallanLaptopOptions();refreshCustomerDropdown();if(!$('dcDate').value)$('dcDate').value=todayISO()}if(id==='quotation'){refreshQuotationCustomers();renderQuotationRegister();if(!$('qNumber').value)resetQuotation()}if(id==='invoices'){refreshInvoicePartyOptions();refreshInvoiceLaptopOptions();refreshInvoiceReferenceOptions();renderInvoices();if(!$('invoiceNumber').value)resetInvoiceForm()}if(id==='customers')renderCustomers();if(id==='stockout'){renderStockOutForm();renderOutTable()}if(id==='reports'){renderReports();if(currentRole==='admin'){renderTransactionFlow();renderLaptopHistory()}}if(id==='dashboard'){renderDashboard();renderDashboardTracking();}if(id==='inventory')renderInventory();if(id==='customerFinder'){refreshDynamicOptions();renderCustomerFinder()}if(id==='advertising'){renderAdLaptopList();previewAdMessage();loadAdApiSettings()}if(id==='employees')renderEmployees();if(id==='employeeLaptops'){populateEmployeeLaptopBranches();renderEmployeeLaptops();}if(id==='couriers')renderCouriers();if(id==='payroll'){renderPayrollEmployees();renderPayroll()}if(id==='tally'){renderTallyCentre()}}
 document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginMessage').textContent='Connecting to database…';if(!supabaseClient){$('loginMessage').textContent='Supabase is not configured. Add your Project URL and Publishable key in app.js, then upload the file again.';return}const email=$('loginUsername').value.trim(),password=$('loginPassword').value;try{const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});if(error)throw error;await finishSupabaseLogin(data.user)}catch(err){console.error(err);try{await supabaseClient.auth.signOut()}catch(signOutError){console.warn('Could not clear failed sign-in session',signOutError)}$('appShell').classList.add('hidden');$('loginPage').classList.remove('hidden');currentRole=null;remoteSyncEnabled=false;$('loginMessage').textContent=err.message||'Sign-in failed. Check your email, password, and Supabase setup.'}});
 async function logout(){remoteSyncEnabled=false;currentRole=null;if(supabaseClient)await supabaseClient.auth.signOut();$('appShell').classList.add('hidden');$('loginPage').classList.remove('hidden');$('loginForm').reset();$('loginMessage').textContent=''}
@@ -1431,10 +1431,27 @@ document.querySelectorAll('.nav[data-view="replacement"]').forEach(b=>b.addEvent
 
 
 /* ===== SALES & PURCHASE INVOICE MODULE ===== */
+function invoiceFinancialYear(date=new Date()){
+  const d=date instanceof Date?date:new Date(date+'T00:00:00');const y=d.getFullYear(),start=d.getMonth()>=3?y:y-1;return String(start).slice(-2)+'-'+String(start+1).slice(-2);
+}
 function invoiceNextNumber(type){
-  const prefix=type==='purchase'?'DE/PUR/':'DE/SAL/';
-  let max=0;invoices.filter(x=>x.type===type).forEach(x=>{const m=String(x.number||'').match(/(\d+)$/);if(m)max=Math.max(max,Number(m[1]));});
-  return prefix+String(max+1).padStart(4,'0');
+  if(type==='purchase'){
+    let max=0;
+    invoices.filter(x=>x.type==='purchase').forEach(x=>{const m=String(x.number||'').match(/(\d+)$/);if(m)max=Math.max(max,Number(m[1]));});
+    return 'DE/PUR/'+String(max+1).padStart(4,'0');
+  }
+  // Sales invoice series confirmed by the user: start at DE/173/27-28.
+  // Existing invoices are scanned so the next number is never reused.
+  const fy='27-28', re=new RegExp('^DE/(\\d+)/'+fy.replace('-','\\-')+'$','i');
+  let max=172;
+  invoices.filter(x=>x.type==='sales').forEach(x=>{
+    const m=String(x.number||'').match(re);
+    if(m)max=Math.max(max,Number(m[1])||0);
+  });
+  let candidate;
+  do{max++;candidate=`DE/${String(max).padStart(3,'0')}/${fy}`;}
+  while(invoices.some(x=>x.type==='sales'&&String(x.number||'').toLowerCase()===candidate.toLowerCase()));
+  return candidate;
 }
 function refreshInvoicePartyOptions(){
   const type=$('invoiceType')?.value||'sales',el=$('invoiceParty');if(!el)return;
@@ -1456,16 +1473,16 @@ function resetInvoiceForm(){
   const type=$('invoiceType').value||'sales';
   $('invoiceFormTitle').textContent=type==='sales'?'Create Sales Invoice':'Create Purchase Invoice';
   $('invoiceNumber').value=invoiceNextNumber(type);$('invoiceDate').value=todayISO();$('invoiceDueDate').value='';
-  $('invoiceParty').value='';$('invoiceSupplierName').value='';$('invoicePartyAddress').value='';$('invoicePartyGSTIN').value='';$('invoiceTaxType').value='intra';$('invoiceStatus').value='Unpaid';$('invoicePaid').value='0';$('invoiceReference').value='';$('invoiceNotes').value='';setInvoiceDetailValues({});
-  invoiceItems=[{description:'',hsn:'',qty:1,unit:'nos',rate:0}];refreshInvoicePartyOptions();renderInvoiceItems();
+  $('invoiceParty').value='';$('invoiceSupplierName').value='';$('invoicePartyAddress').value='';$('invoicePartyGSTIN').value='';$('invoiceBuyerState').value='';$('invoiceBuyerStateCode').value='';$('invoiceTaxType').value='intra';$('invoiceStatus').value='Unpaid';$('invoicePaid').value='0';$('invoicePaymentDate').value='';$('invoicePaymentMode').value='';$('invoicePaymentReference').value='';$('invoiceReference').value='';$('invoiceNotes').value='';setInvoiceDetailValues({});
+  invoiceItems=[{description:'',details:'',hsn:'',qty:1,unit:'nos',rate:0,gstRate:18}];refreshInvoicePartyOptions();refreshInvoiceLaptopOptions();renderInvoiceItems();
 }
-function addInvoiceItem(){invoiceItems.push({description:'',hsn:'',qty:1,unit:'nos',rate:0});renderInvoiceItems();}
+function addInvoiceItem(){invoiceItems.push({description:'',details:'',hsn:'',qty:1,unit:'nos',rate:0,gstRate:18});renderInvoiceItems();}
 function updateInvoiceItem(i, k, v) {
   if (!invoiceItems[i]) return;
 
-  invoiceItems[i][k] = ['description','hsn','unit'].includes(k)
+  invoiceItems[i][k] = ['description','details','hsn','unit'].includes(k)
     ? v
-    : Math.max(0, Number(v) || 0);
+    : (k==='gstRate'?Math.min(100,Math.max(0,Number(v)||0)):Math.max(0, Number(v) || 0));
 
   // Update only this item's amount.
   // Do not rebuild the invoice table while the user is typing.
@@ -1481,21 +1498,24 @@ function updateInvoiceItem(i, k, v) {
   // Refresh totals without disturbing the input fields.
   renderInvoiceTotals();
 }
-function removeInvoiceItem(i){invoiceItems.splice(i,1);if(!invoiceItems.length)invoiceItems.push({description:'',hsn:'',qty:1,unit:'nos',rate:0});renderInvoiceItems();}
-function invoiceAmounts(){
-  const subtotal=invoiceItems.reduce((n,x)=>n+(Number(x.qty)||0)*(Number(x.rate)||0),0),type=$('invoiceTaxType')?.value||'intra',tax=type==='none'?0:subtotal*.18;
-  return {subtotal,cgst:type==='intra'?tax/2:0,sgst:type==='intra'?tax/2:0,igst:type==='inter'?tax:0,total:subtotal+tax};
+function removeInvoiceItem(i){invoiceItems.splice(i,1);if(!invoiceItems.length)invoiceItems.push({description:'',details:'',hsn:'',qty:1,unit:'nos',rate:0,gstRate:18});renderInvoiceItems();}
+function calculateInvoiceAmounts(items,type='intra'){
+  let subtotal=0,cgst=0,sgst=0,igst=0;const groups={};
+  (items||[]).forEach(x=>{const taxable=(Number(x.qty)||0)*(Number(x.rate)||0),rate=type==='none'?0:Math.max(0,Number(x.gstRate??18)||0);subtotal+=taxable;const tax=taxable*rate/100;if(type==='intra'){cgst+=tax/2;sgst+=tax/2;}else if(type==='inter')igst+=tax;const key=[String(x.hsn||'').trim()||'—',rate].join('|');groups[key]??={hsn:String(x.hsn||'').trim()||'—',rate,taxable:0,cgst:0,sgst:0,igst:0};groups[key].taxable+=taxable;if(type==='intra'){groups[key].cgst+=tax/2;groups[key].sgst+=tax/2;}else if(type==='inter')groups[key].igst+=tax;});
+  const taxTotal=cgst+sgst+igst,total=subtotal+taxTotal;return {subtotal,cgst,sgst,igst,taxTotal,total,taxGroups:Object.values(groups)};
 }
+function invoiceAmounts(){return calculateInvoiceAmounts(invoiceItems,$('invoiceTaxType')?.value||'intra');}
 function renderInvoiceItems() {
   const host=$('invoiceItems');if(!host)return;
-  host.innerHTML='<div class="tablewrap"><table><thead><tr><th>#</th><th>Description of Goods</th><th>HSN/SAC</th><th>Qty</th><th>Unit</th><th>Rate (₹)</th><th>Amount (₹)</th><th></th></tr></thead><tbody>'+
+  host.innerHTML='<div class="tablewrap"><table><thead><tr><th>#</th><th>Description of Goods / Serial Details</th><th>HSN/SAC</th><th>Qty</th><th>Unit</th><th>Rate (₹)</th><th>GST %</th><th>Amount (₹)</th><th></th></tr></thead><tbody>'+
     invoiceItems.map((x,i)=>`<tr>
       <td>${i+1}</td>
-      <td><input style="min-width:220px" type="text" value="${escAttr(x.description||'')}" aria-label="Item description" oninput="updateInvoiceItem(${i},'description',this.value)"></td>
-      <td><input style="min-width:90px" type="text" value="${escAttr(x.hsn||'')}" aria-label="HSN or SAC" oninput="updateInvoiceItem(${i},'hsn',this.value)"></td>
-      <td><input style="width:75px" type="number" min="1" step="1" value="${Number(x.qty)||1}" oninput="updateInvoiceItem(${i},'qty',this.value)"></td>
-      <td><input style="width:65px" type="text" value="${escAttr(x.unit||'nos')}" oninput="updateInvoiceItem(${i},'unit',this.value)"></td>
-      <td><input style="width:110px" type="number" min="0" step="0.01" value="${Number(x.rate)||0}" oninput="updateInvoiceItem(${i},'rate',this.value)"></td>
+      <td style="min-width:230px"><input style="width:100%;min-width:220px" type="text" value="${escAttr(x.description||'')}" aria-label="Item description" placeholder="Rental Charges / Laptop model" oninput="updateInvoiceItem(${i},'description',this.value)"><input style="width:100%;min-width:220px;margin-top:5px" type="text" value="${escAttr(x.details||'')}" aria-label="Serial details" placeholder="Serial numbers / IMEI / configuration" oninput="updateInvoiceItem(${i},'details',this.value)"></td>
+      <td><input style="min-width:85px;width:85px" type="text" value="${escAttr(x.hsn||'')}" aria-label="HSN or SAC" oninput="updateInvoiceItem(${i},'hsn',this.value)"></td>
+      <td><input style="width:70px" type="number" min="0.01" step="0.01" value="${Number(x.qty)||1}" oninput="updateInvoiceItem(${i},'qty',this.value)"></td>
+      <td><input style="width:58px" type="text" value="${escAttr(x.unit||'nos')}" oninput="updateInvoiceItem(${i},'unit',this.value)"></td>
+      <td><input style="width:100px" type="number" min="0" step="0.01" value="${Number(x.rate)||0}" oninput="updateInvoiceItem(${i},'rate',this.value)"></td>
+      <td><input style="width:75px" type="number" min="0" max="100" step="0.01" aria-label="GST rate" value="${Number(x.gstRate??18)}" oninput="updateInvoiceItem(${i},'gstRate',this.value)"></td>
       <td id="invoiceItemAmount_${i}">${money((Number(x.qty)||0)*(Number(x.rate)||0))}</td>
       <td><button class="danger" type="button" onclick="removeInvoiceItem(${i})">Remove</button></td>
     </tr>`).join('')+'</tbody></table></div>';
@@ -1503,7 +1523,7 @@ function renderInvoiceItems() {
 }
 function renderInvoiceTotals(){
   const host=$('invoiceTotals');if(!host)return;const a=invoiceAmounts();
-  host.innerHTML=`<div style="max-width:380px;margin-left:auto"><p>Subtotal: <b>${money(a.subtotal)}</b></p><p>CGST: <b>${money(a.cgst)}</b></p><p>SGST: <b>${money(a.sgst)}</b></p><p>IGST: <b>${money(a.igst)}</b></p><h2>Total: ${money(a.total)}</h2><p>Balance: <b>${money(Math.max(0,a.total-(Number($('invoicePaid').value)||0)))}</b></p></div>`;
+  host.innerHTML=`<div style="max-width:480px;margin-left:auto"><p>Taxable Value: <b>${money(a.subtotal)}</b></p><p>CGST: <b>${money(a.cgst)}</b></p><p>SGST: <b>${money(a.sgst)}</b></p><p>IGST: <b>${money(a.igst)}</b></p><h2>Total: ${money(a.total)}</h2><p>Amount Received: <b>${money(Number($('invoicePaid')?.value)||0)}</b></p><p>Balance: <b>${money(Math.max(0,a.total-(Number($('invoicePaid')?.value)||0)))}</b></p></div>`;
 }
 function saveInvoice(){
   if(currentRole!=='admin'){alert('Only an admin can save invoices.');return;}
@@ -1513,14 +1533,15 @@ function saveInvoice(){
   else partyName=$('invoiceSupplierName').value.trim()||partyId.trim();
   if(!number||!date||!partyName){alert('Enter invoice number, date and select a customer / supplier.');return;}
   const customerRecord=type==='sales'?customers.find(x=>x.id===partyId):null;
-  const items=invoiceItems.filter(x=>String(x.description||'').trim()&&Number(x.qty)>0).map(x=>({description:String(x.description).trim(),hsn:String(x.hsn||'').trim(),qty:Number(x.qty),unit:String(x.unit||'nos').trim()||'nos',rate:Number(x.rate)||0}));
+  const items=invoiceItems.filter(x=>String(x.description||'').trim()&&Number(x.qty)>0).map(x=>({description:String(x.description).trim(),details:String(x.details||'').trim(),hsn:String(x.hsn||'').trim(),qty:Number(x.qty),unit:String(x.unit||'nos').trim()||'nos',rate:Number(x.rate)||0,gstRate:Number(x.gstRate??18)}));
   if(!items.length){alert('Add at least one item with description and quantity.');return;}
+  if($('invoiceTaxType').value!=='none'&&items.some(x=>Number(x.gstRate)>0&&!x.hsn)){alert('Enter the correct HSN/SAC for every taxable item before saving the GST invoice.');return;}
   const editId=$('invoiceEditId')?.value||'';
   if(invoices.some(x=>x.number.toLowerCase()===number.toLowerCase()&&x.id!==editId)){alert('This invoice number already exists.');return;}
   const amounts=invoiceAmounts(),paid=Math.min(amounts.total,Math.max(0,Number($('invoicePaid').value)||0));
   if($('invoiceStatus').value==='Paid'&&paid<amounts.total){alert('Enter the full invoice amount in Amount Received / Paid before marking it Paid.');return;}const status=paid>=amounts.total&&amounts.total>0?'Paid':paid>0?'Partially Paid':'Unpaid';
   const oldRecord=invoices.find(x=>x.id===editId);
-  const record={id:editId||makeId('INV'),type,number,date,dueDate:$('invoiceDueDate').value,partyId: type==='sales'?partyId:'',partyName,partyAddress:$('invoicePartyAddress').value.trim()||customerRecord?.address||oldRecord?.partyAddress||'',partyGSTIN:$('invoicePartyGSTIN').value.trim()||customerRecord?.gstin||oldRecord?.partyGSTIN||'',reference:$('invoiceReference').value.trim(),...invoiceDetailValues(),taxType:$('invoiceTaxType').value,items,amounts,paid,balance:Math.max(0,amounts.total-paid),status,notes:$('invoiceNotes').value.trim(),createdAt:oldRecord?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
+  const stateFromGST=stateFromGSTIN($('invoicePartyGSTIN').value.trim()||customerRecord?.gstin||'');const record={id:editId||makeId('INV'),type,number,date,dueDate:$('invoiceDueDate').value,partyId: type==='sales'?partyId:'',partyName,partyAddress:$('invoicePartyAddress').value.trim()||customerRecord?.address||oldRecord?.partyAddress||'',partyGSTIN:$('invoicePartyGSTIN').value.trim()||customerRecord?.gstin||oldRecord?.partyGSTIN||'',partyState:$('invoiceBuyerState').value.trim()||stateFromGST.name,partyStateCode:$('invoiceBuyerStateCode').value.trim()||stateFromGST.code,reference:$('invoiceReference').value.trim(),...invoiceDetailValues(),taxType:$('invoiceTaxType').value,items,amounts,paid,balance:Math.max(0,amounts.total-paid),status,notes:$('invoiceNotes').value.trim(),createdAt:oldRecord?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
   const previous=invoices;
   invoices=editId?invoices.map(x=>x.id===editId?record:x):[record,...invoices];
   if(!writeStore(INVOICE_KEY,invoices)){invoices=previous;return;}
@@ -1540,50 +1561,57 @@ function editInvoice(id){
   $('invoiceFormTitle').textContent='Edit '+(x.type==='sales'?'Sales':'Purchase')+' Invoice';
   $('invoiceNumber').value=x.number||'';$('invoiceDate').value=x.date||'';$('invoiceDueDate').value=x.dueDate||'';
   $('invoiceParty').value=x.type==='sales'?(x.partyId||''):(x.partyName||'');
-  $('invoiceSupplierName').value=x.type==='purchase'?(x.partyName||''):'';$('invoicePartyAddress').value=x.partyAddress||'';$('invoicePartyGSTIN').value=x.partyGSTIN||'';
+  $('invoiceSupplierName').value=x.type==='purchase'?(x.partyName||''):'';$('invoicePartyAddress').value=x.partyAddress||'';$('invoicePartyGSTIN').value=x.partyGSTIN||'';$('invoiceBuyerState').value=x.partyState||stateFromGSTIN(x.partyGSTIN).name;$('invoiceBuyerStateCode').value=x.partyStateCode||stateFromGSTIN(x.partyGSTIN).code;
   $('invoiceTaxType').value=x.taxType||'intra';$('invoiceStatus').value=x.status||'Unpaid';$('invoicePaid').value=x.paid||0;
   $('invoiceReference').value=x.reference||'';$('invoiceNotes').value=x.notes||'';setInvoiceDetailValues(x);
-  invoiceItems=(x.items||[]).map(v=>({unit:'nos',hsn:'',...v}));if(!invoiceItems.length)invoiceItems=[{description:'',hsn:'',qty:1,unit:'nos',rate:0}];
-  renderInvoiceItems();$('invoiceNumber').focus();$('invoiceFormTitle').scrollIntoView({behavior:'smooth',block:'center'});
+  invoiceItems=(x.items||[]).map(v=>({unit:'nos',hsn:'',details:'',gstRate:18,...v}));if(!invoiceItems.length)invoiceItems=[{description:'',details:'',hsn:'',qty:1,unit:'nos',rate:0,gstRate:18}];
+  renderInvoiceItems();refreshInvoiceLaptopOptions();$('invoiceNumber').focus();$('invoiceFormTitle').scrollIntoView({behavior:'smooth',block:'center'});
 }
 function deleteInvoice(id){if(currentRole!=='admin'||!confirm('Delete this invoice record?'))return;invoices=invoices.filter(x=>x.id!==id);if(writeStore(INVOICE_KEY,invoices)){renderInvoices();renderDashboardTracking();}}
 function printCurrentInvoice(){
   const type=$('invoiceType').value,partyId=$('invoiceParty').value,party=type==='sales'?(customers.find(x=>x.id===partyId)?.name||''):($('invoiceSupplierName').value.trim()||partyId);
   if(!party){alert('Select a customer or supplier first.');return;}
   const a=invoiceAmounts(),paid=Math.min(a.total,Number($('invoicePaid').value)||0);
-  printInvoiceRecord({type,number:$('invoiceNumber').value,date:$('invoiceDate').value,partyName:party,partyAddress:$('invoicePartyAddress').value.trim()||(type==='sales'?(customers.find(c=>c.id===partyId)?.address||''):''),partyGSTIN:$('invoicePartyGSTIN').value.trim()||(type==='sales'?(customers.find(c=>c.id===partyId)?.gstin||''):''),dueDate:$('invoiceDueDate').value,...invoiceDetailValues(),taxType:$('invoiceTaxType').value,reference:$('invoiceReference').value,items:invoiceItems,amounts:a,paid,balance:Math.max(0,a.total-paid),status:paid>=a.total?'Paid':paid>0?'Partially Paid':$('invoiceStatus').value,notes:$('invoiceNotes').value});
+  printInvoiceRecord({type,number:$('invoiceNumber').value,date:$('invoiceDate').value,partyName:party,partyAddress:$('invoicePartyAddress').value.trim()||(type==='sales'?(customers.find(c=>c.id===partyId)?.address||''):''),partyGSTIN:$('invoicePartyGSTIN').value.trim()||(type==='sales'?(customers.find(c=>c.id===partyId)?.gstin||''):''),partyState:$('invoiceBuyerState').value.trim(),partyStateCode:$('invoiceBuyerStateCode').value.trim(),dueDate:$('invoiceDueDate').value,...invoiceDetailValues(),taxType:$('invoiceTaxType').value,reference:$('invoiceReference').value,items:invoiceItems,amounts:a,paid,balance:Math.max(0,a.total-paid),status:paid>=a.total?'Paid':paid>0?'Partially Paid':$('invoiceStatus').value,notes:$('invoiceNotes').value});
 }
 function printSavedInvoice(id){const x=invoices.find(y=>y.id===id);if(x)printInvoiceRecord(x);}
 function printInvoiceRecord(x){
   const w=window.open('','_blank','width=1000,height=850');
   if(!w){alert('Please allow pop-ups to print the invoice.');return;}
-  const a=x.amounts||{},fmt=n=>new Intl.NumberFormat('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
+  const a=x.amounts?.taxGroups?x.amounts:calculateInvoiceAmounts((x.items||[]).map(v=>({gstRate:18,...v})),x.taxType||'intra'),fmt=n=>new Intl.NumberFormat('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
   const dateText=value=>{if(!value)return '';const d=new Date(value+'T00:00:00');return isNaN(d)?esc(value):d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});};
   const customer=x.type==='sales'?(customers.find(c=>c.id===x.partyId)||{}):{};
   const buyerAddress=x.partyAddress||customer.address||'';
   const buyerGST=x.partyGSTIN||customer.gstin||'';
-  const buyerStateCode=buyerGST?buyerGST.slice(0,2):'';
-  const buyerState=buyerStateCode==='29'?'Karnataka':(x.partyState||'');
+  const gstState=stateFromGSTIN(buyerGST);const buyerStateCode=x.partyStateCode||gstState.code;
+  const buyerState=x.partyState||gstState.name||'';
   const items=x.items||[];
-  const rows=items.map((v,i)=>`<tr class="itemrow"><td class="center">${i+1}</td><td class="description"><b>${esc(v.description||'')}</b></td><td class="center">${esc(v.hsn||'')}</td><td class="num">${fmt(v.qty)} ${esc(v.unit||'nos')}</td><td class="num">${fmt(v.rate)}</td><td class="center">${esc(v.unit||'nos')}</td><td class="num"><b>${fmt((Number(v.qty)||0)*(Number(v.rate)||0))}</b></td></tr>`).join('');
-  const totalWords=typeof numberToWords==='function'?numberToWords(Math.round(Number(a.total)||0)):'';
-  const taxRows=(Number(a.cgst)>0?`<tr class="taxrow"><td></td><td colspan="5" class="taxlabel">CGST &nbsp;&nbsp; 9 %</td><td class="num">${fmt(a.cgst)}</td></tr>`:'')+(Number(a.sgst)>0?`<tr class="taxrow"><td></td><td colspan="5" class="taxlabel">SGST &nbsp;&nbsp; 9 %</td><td class="num">${fmt(a.sgst)}</td></tr>`:'')+(Number(a.igst)>0?`<tr class="taxrow"><td></td><td colspan="5" class="taxlabel">IGST &nbsp;&nbsp; 18 %</td><td class="num">${fmt(a.igst)}</td></tr>`:'');
+  const rows=items.map((v,i)=>`<tr class="itemrow"><td class="center">${i+1}</td><td class="description"><b>${esc(v.description||'')}</b>${v.details?'<br>'+esc(v.details).replace(/\n/g,'<br>'):''}</td><td class="center">${esc(v.hsn||'')}</td><td class="num">${fmt(v.qty)} ${esc(v.unit||'nos')}</td><td class="num">${fmt(v.rate)}</td><td class="center">${esc(v.unit||'nos')}</td><td class="num"><b>${fmt((Number(v.qty)||0)*(Number(v.rate)||0))}</b></td></tr>`).join('');
+  const totalWords=typeof numberToWords==='function'?numberToWords(Math.floor(Number(a.total)||0))+(Math.round((Number(a.total)||0)*100)%100?' and '+numberToWords(Math.round((Number(a.total)||0)*100)%100)+' Paise':''):'';
+  const groups=a.taxGroups||[];const taxRows=groups.map(g=>{const half=Number(g.rate||0)/2;return (Number(g.cgst)>0?`<tr class="taxrow"><td></td><td colspan="5" class="taxlabel">CGST &nbsp;&nbsp; ${fmt(half)} %</td><td class="num">${fmt(g.cgst)}</td></tr>`:'')+(Number(g.sgst)>0?`<tr class="taxrow"><td></td><td colspan="5" class="taxlabel">SGST &nbsp;&nbsp; ${fmt(half)} %</td><td class="num">${fmt(g.sgst)}</td></tr>`:'')+(Number(g.igst)>0?`<tr class="taxrow"><td></td><td colspan="5" class="taxlabel">IGST &nbsp;&nbsp; ${fmt(g.rate)} %</td><td class="num">${fmt(g.igst)}</td></tr>`:'');}).join('');
   const qtyTotal=items.reduce((n,v)=>n+(Number(v.qty)||0),0);
+  const taxSummaryHead=x.taxType==='inter'?'<tr><th>HSN/SAC</th><th>Taxable Value</th><th>IGST Rate</th><th>IGST Amount</th><th>Total Tax Amount</th></tr>':'<tr><th>HSN/SAC</th><th>Taxable Value</th><th>CGST Rate / Amount</th><th>SGST Rate / Amount</th><th>Total Tax Amount</th></tr>';
+  const taxSummaryRows=groups.map(g=>x.taxType==='inter'?`<tr><td>${esc(g.hsn)}</td><td class="num">${fmt(g.taxable)}</td><td class="center">${fmt(g.rate)}%</td><td class="num">${fmt(g.igst)}</td><td class="num">${fmt(g.igst)}</td></tr>`:`<tr><td>${esc(g.hsn)}</td><td class="num">${fmt(g.taxable)}</td><td class="center">${fmt(g.rate/2)}% / ${fmt(g.cgst)}</td><td class="center">${fmt(g.rate/2)}% / ${fmt(g.sgst)}</td><td class="num">${fmt(Number(g.cgst)+Number(g.sgst))}</td></tr>`).join('');
+  const taxSummaryTotalCells=x.taxType==='inter'?`<td></td><td class="num">${fmt(a.taxTotal||0)}</td><td class="num">${fmt(a.taxTotal||0)}</td>`:`<td></td><td></td><td class="num">${fmt(a.taxTotal||0)}</td>`;
+  const taxWords=typeof numberToWords==='function'?numberToWords(Math.floor(Number(a.taxTotal)||0))+(Math.round((Number(a.taxTotal)||0)*100)%100?' and '+numberToWords(Math.round((Number(a.taxTotal)||0)*100)%100)+' Paise':''):'';
   const sellerState='Karnataka, Code : 29';
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Tax Invoice ${esc(x.number||'')}</title>
   <style>
-  *{box-sizing:border-box}html,body{margin:0;padding:0;color:#111;font:10px Arial,Helvetica,sans-serif}.page{width:190mm;min-height:270mm;margin:8mm auto;padding:0;position:relative}.title{text-align:center;font-size:16px;font-weight:bold;margin:0 0 7px}table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{border:1px solid #555;padding:4px 5px;vertical-align:top;overflow-wrap:anywhere}.meta td{height:25px}.seller{font-size:11px;line-height:1.4}.seller strong{font-size:15px}.buyer{font-size:11px;line-height:1.45}.items{margin-top:0}.items th{text-align:center;font-weight:normal;height:34px}.items td{height:25px}.items .description{font-size:11px;line-height:1.4}.center{text-align:center}.num{text-align:right;white-space:nowrap}.taxrow td{height:23px;border-top:0;border-bottom:0}.taxlabel{text-align:right;font-style:italic;font-weight:bold}.totalrow td{font-weight:bold;height:24px}.amount-words{border:1px solid #555;border-top:0;padding:6px;min-height:31px;font-size:10px}.footer{display:grid;grid-template-columns:1fr 1fr;border:1px solid #555;border-top:0;min-height:116px}.leftfoot{padding:6px;border-right:1px solid #555;display:flex;flex-direction:column;justify-content:space-between;line-height:1.35}.rightfoot{padding:6px;display:flex;flex-direction:column;justify-content:space-between;line-height:1.35}.bank{line-height:1.35}.sign{height:50px;display:flex;align-items:flex-end;justify-content:flex-end;text-align:right;font-weight:bold}.computer{text-align:center;margin-top:8px;font-size:11px}.muted{color:#333}@page{size:A4;margin:10mm}@media print{.page{width:auto;min-height:0;margin:0}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
-  </style></head><body><div class="page"><div class="title">Tax Invoice</div>
+  *{box-sizing:border-box}html,body{margin:0;padding:0;color:#111;font:10px Arial,Helvetica,sans-serif}.page{width:190mm;min-height:270mm;margin:8mm auto;padding:0;position:relative}.title{text-align:center;font-size:16px;font-weight:bold;margin:0 0 7px}table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{border:1px solid #555;padding:4px 5px;vertical-align:top;overflow-wrap:anywhere}.meta td{height:25px}.seller{font-size:11px;line-height:1.4}.seller strong{font-size:15px}.buyer{font-size:11px;line-height:1.45}.items{margin-top:0}.items th{text-align:center;font-weight:normal;height:34px}.items td{height:25px}.items .description{font-size:11px;line-height:1.4}.center{text-align:center}.num{text-align:right;white-space:nowrap}.taxrow td{height:23px;border-top:0;border-bottom:0}.taxlabel{text-align:right;font-style:italic;font-weight:bold}.totalrow td{font-weight:bold;height:24px}.amount-words{border:1px solid #555;border-top:0;padding:6px;min-height:31px;font-size:10px}.footer{display:grid;grid-template-columns:1fr 1fr;border:1px solid #555;border-top:0;min-height:116px}.leftfoot{padding:6px;border-right:1px solid #555;display:flex;flex-direction:column;justify-content:space-between;line-height:1.35}.rightfoot{padding:6px;display:flex;flex-direction:column;justify-content:space-between;line-height:1.35}.bank{line-height:1.35}.sign{height:50px;display:flex;align-items:flex-end;justify-content:flex-end;text-align:right;font-weight:bold}.computer{text-align:center;margin-top:8px;font-size:11px}.payment-summary{margin-top:0;font-size:9px}.payment-summary td{width:25%;height:30px}.taxsummary{margin-top:0;font-size:9px}.taxsummary th{font-weight:normal;text-align:center}.taxsummary td{height:20px}.taxwords{border-top:0;padding:6px 2px;font-size:10px}.muted{color:#333}@page{size:A4;margin:10mm}@media print{.page{width:auto;min-height:0;margin:0}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+  </style></head><body><div class="page"><div class="title">${x.type==='purchase'?'Purchase Invoice Record':'Tax Invoice'}</div>
   <table class="meta"><colgroup><col style="width:50%"><col style="width:24%"><col style="width:26%"></colgroup>
-  <tr><td rowspan="4"><div class="seller"><strong>Dos Electronics</strong><br>No 874 , 19th Main<br>Banashankari II Stage<br>Bangalore 560070<br>GSTIN/UIN: 29ABPPC7860A1ZM<br>State Name : Karnataka, Code : 29</div></td><td><b>Invoice No.</b><br>${esc(x.number||'')}</td><td><b>Dated</b><br>${dateText(x.date)}</td></tr>
-  <tr><td><b>Delivery Note</b><br>${esc(x.deliveryNote||'')}</td><td><b>Mode/Terms of Payment</b><br>${esc(x.paymentTerms||'')}</td></tr>
-  <tr><td><b>Reference No. &amp; Date.</b><br>${esc(x.reference||'')}</td><td><b>Other References</b><br>${esc(x.otherReferences||'')}</td></tr>
+  <tr><td rowspan="4"><div class="seller"><strong>Dos Electronics</strong><br>No 874 , 19th Main<br>Banashankari II Stage<br>Bangalore 560070<br>GSTIN/UIN: 29ABPPC7860A1ZM<br>State Name : Karnataka, Code : 29<br>E-Mail : shekhar.shc@gmail.com</div></td><td><b>Invoice No.</b><br>${esc(x.number||'')}</td><td><b>Dated</b><br>${dateText(x.date)}</td></tr>
+  <tr><td><b>Delivery Note</b><br>${esc(x.deliveryNote||'')}</td><td><b>Mode/Terms of Payment</b><br>${esc(x.paymentTerms||'')}<br><b>Due Date:</b> ${dateText(x.dueDate)}</td></tr>
+  <tr><td><b>Reference No. &amp; Date.</b><br>${esc(x.reference||'')} ${x.referenceDate?' / '+dateText(x.referenceDate):''}</td><td><b>Other References</b><br>${esc(x.otherReferences||'')}</td></tr>
   <tr><td><b>Buyer's Order No.</b><br>${esc(x.buyerOrderNo||'')}</td><td><b>Dated</b><br>${dateText(x.buyerOrderDate)}</td></tr>
   <tr><td rowspan="3" class="buyer"><b>${x.type==='sales'?'Buyer (Bill to)':'Supplier'}</b><br><b>${esc(x.partyName||'')}</b><br>${esc(buyerAddress).replace(/\n/g,'<br>')}<br>GSTIN/UIN &nbsp;&nbsp;&nbsp; : &nbsp; ${esc(buyerGST||'')}<br>State Name &nbsp;&nbsp;&nbsp; : &nbsp; ${esc(buyerState)}${buyerStateCode?', Code : '+esc(buyerStateCode):''}</td><td><b>Dispatch Doc No.</b><br>${esc(x.dispatchDocNo||'')}</td><td><b>Delivery Note Date</b><br>${dateText(x.deliveryNoteDate)}</td></tr>
   <tr><td><b>Dispatched through</b><br>${esc(x.dispatchedThrough||'')}</td><td><b>Destination</b><br>${esc(x.destination||'')}</td></tr><tr><td colspan="2"><b>Terms of Delivery</b><br>${esc(x.termsDelivery||'')}</td></tr></table>
   <table class="items"><colgroup><col style="width:5%"><col style="width:47%"><col style="width:10%"><col style="width:12%"><col style="width:11%"><col style="width:6%"><col style="width:9%"></colgroup>
   <thead><tr><th>Sl<br>No.</th><th>Description of Goods</th><th>HSN/SAC</th><th>Quantity</th><th>Rate</th><th>per</th><th>Amount</th></tr></thead><tbody>${rows}${taxRows}<tr class="totalrow"><td></td><td colspan="2" class="num">Total</td><td class="num">${fmt(qtyTotal)} nos</td><td></td><td></td><td class="num">₹ ${fmt(a.total)}</td></tr></tbody></table>
   <div class="amount-words">Amount Chargeable (in words)<br><b>INR ${esc(totalWords)} Only</b><span style="float:right;font-style:italic">E. &amp; O.E</span></div>
+  <table class="payment-summary"><tr><td><b>Payment Status</b><br>${esc(x.status||'Unpaid')}</td><td><b>Amount Received</b><br>₹ ${fmt(x.paid||0)}</td><td><b>Payment Mode</b><br>${esc(x.paymentMode||'')}</td><td><b>Outstanding Balance</b><br>₹ ${fmt(Math.max(0,Number(x.balance??(Number(a.total||0)-Number(x.paid||0)))||0))}</td></tr></table>
+  <table class="taxsummary"><thead>${taxSummaryHead}</thead><tbody>${taxSummaryRows}<tr class="totalrow"><td>Total</td><td class="num">${fmt(a.subtotal)}</td>${taxSummaryTotalCells}</tr></tbody></table>
+  <div class="taxwords">Tax Amount (in words) : &nbsp; <b>INR ${esc(taxWords)} Only</b></div>
   <div class="footer"><div class="leftfoot"><div><b>Declaration</b><br>We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.</div><div class="small"> </div></div><div class="rightfoot"><div class="bank"><b>Company's Bank Details</b><br>A/c Holder's Name : &nbsp; <b>Doselectronics</b><br>Bank Name &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; : &nbsp; <b>Axis Bank</b><br>A/c No. &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; : &nbsp; <b>913020010633277</b><br>Branch &amp; IFS Code: &nbsp; <b>Banashankari &amp; UTIB0000102</b></div><div class="sign">for Dos Electronics<br>Authorised Signatory</div></div></div>
   <div class="computer">This is a Computer Generated Invoice</div></div><script>window.onload=()=>{window.focus();window.print()}<\/script></body></html>`);
   w.document.close();
@@ -1599,7 +1627,11 @@ function renderDashboardTracking(){
   // Keep the legacy tracking container empty if it exists; the requested metrics are dashboard cards.
   const host=$('dashboardTracking');if(host)host.innerHTML='';
 }
-$('invoiceParty')?.addEventListener('change',()=>{const c=customers.find(x=>x.id===$('invoiceParty').value);if(c){$('invoicePartyAddress').value=c.address||'';$('invoicePartyGSTIN').value=c.gstin||'';}});
+function stateFromGSTIN(gstin){const code=String(gstin||'').trim().slice(0,2);const states={'01':'Jammu and Kashmir','02':'Himachal Pradesh','03':'Punjab','04':'Chandigarh','05':'Uttarakhand','06':'Haryana','07':'Delhi','08':'Rajasthan','09':'Uttar Pradesh','10':'Bihar','11':'Sikkim','12':'Arunachal Pradesh','13':'Nagaland','14':'Manipur','15':'Mizoram','16':'Tripura','17':'Meghalaya','18':'Assam','19':'West Bengal','20':'Jharkhand','21':'Odisha','22':'Chhattisgarh','23':'Madhya Pradesh','24':'Gujarat','26':'Dadra and Nagar Haveli and Daman and Diu','27':'Maharashtra','29':'Karnataka','30':'Goa','31':'Lakshadweep','32':'Kerala','33':'Tamil Nadu','34':'Puducherry','35':'Andaman and Nicobar Islands','36':'Telangana','37':'Andhra Pradesh','38':'Ladakh'};return {code:states[code]?code:'',name:states[code]||''};}
+function setInvoiceTaxTypeFromState(){const code=String($('invoiceBuyerStateCode')?.value||'').trim();if(code.length===2&&/^\d{2}$/.test(code))$('invoiceTaxType').value=code==='29'?'intra':'inter';renderInvoiceTotals();}
+$('invoiceParty')?.addEventListener('change',()=>{const c=customers.find(x=>x.id===$('invoiceParty').value);if(c){$('invoicePartyAddress').value=c.address||'';$('invoicePartyGSTIN').value=c.gstin||'';const state=stateFromGSTIN(c.gstin);$('invoiceBuyerState').value=state.name;$('invoiceBuyerStateCode').value=state.code;setInvoiceTaxTypeFromState();}});
+$('invoicePartyGSTIN')?.addEventListener('input',()=>{const state=stateFromGSTIN($('invoicePartyGSTIN').value);if(state.code){$('invoiceBuyerState').value=state.name;$('invoiceBuyerStateCode').value=state.code;setInvoiceTaxTypeFromState();}});
+$('invoiceBuyerStateCode')?.addEventListener('input',setInvoiceTaxTypeFromState);
 $('invoiceTaxType')?.addEventListener('change',renderInvoiceTotals);
 $('invoicePaid')?.addEventListener('input',renderInvoiceTotals);
 /* ===== SUPABASE SQL DATABASE CONNECTION =====
@@ -1645,7 +1677,234 @@ function normalizeEmployeeLaptopRecords(records){
     address:String(x.address||x.employeeAddress||x.employee_address||x.courierLocation||x.courier_location||'')
   }));
 }
-app_records
+
+function laptopRecordTimestamp(record){
+  const candidates=[
+    record?.updatedAt,record?.updated_at,record?.modifiedAt,record?.modified_at,
+    record?.lastUpdated,record?.last_updated,
+    ...(Array.isArray(record?.history)?record.history.map(h=>h?.createdAt||h?.created_at||h?.date):[]),
+    record?.createdAt,record?.created_at
+  ];
+  for(const value of candidates){
+    if(!value)continue;
+    const time=Date.parse(value);
+    if(Number.isFinite(time))return time;
+  }
+  return 0;
+}
+function dedupeLaptopRecordsKeepLatest(records){
+  const chosen=new Map();
+  const quality=x=>Object.values(x||{}).filter(v=>v!==null&&v!==undefined&&String(v).trim()!=='').length;
+  (Array.isArray(records)?records:[]).forEach((record,index)=>{
+    if(!record||typeof record!=='object')return;
+    const serial=String(record.serial||record.serialNumber||'').trim().toUpperCase();
+    if(!serial)return;
+    const candidate={...record,serial};
+    const previous=chosen.get(serial);
+    if(!previous){chosen.set(serial,{record:candidate,index});return;}
+    const newTime=laptopRecordTimestamp(candidate),oldTime=laptopRecordTimestamp(previous.record);
+    const newer=newTime>oldTime ||
+      (newTime===oldTime && ( (candidate.history?.length||0)>(previous.record.history?.length||0) ||
+       ((candidate.history?.length||0)===(previous.record.history?.length||0)&&quality(candidate)>=quality(previous.record))));
+    if(newer)chosen.set(serial,{record:candidate,index});
+  });
+  return [...chosen.values()].sort((a,b)=>a.index-b.index).map(x=>x.record);
+}
+
+async function loadCollectionsFromDatabase(){
+  const defs=SUPABASE_COLLECTIONS();
+  const {data:rows,error}=await supabaseClient
+    .from('app_records')
+    .select('collection,record_id,data')
+    .eq('record_id','all');
+  if(error)throw new Error('Could not read app_records. Check SQL policies: '+error.message);
+  const byName=new Map((rows||[]).map(r=>[r.collection,r]));
+
+  for(const def of defs){
+    const local=safeReadArray(def.key);
+    const canonicalRow=byName.get(def.collection);
+
+    // Laptop Register: Supabase is the only source of truth.
+    if(def.collection==='laptops'){
+      const remote=canonicalRow&&Array.isArray(canonicalRow.data)?canonicalRow.data:[];
+      const cleaned=dedupeLaptopRecordsKeepLatest(remote);
+      if(remote.length!==cleaned.length){
+        const removed=remote.length-cleaned.length;
+        laptops=remote;
+        // Download a backup before any permanent cleanup.
+        if(currentRole==='admin')backupJSON();
+        localStorage.setItem(def.key,JSON.stringify(cleaned));
+        laptops=cleaned;
+        if(currentRole==='admin'&&confirm(
+          `Laptop Register contains ${remote.length} records but only ${cleaned.length} unique serial numbers.\\n`+
+          `${removed} duplicate record(s) were found.\\n\\n`+
+          `A backup download has been started. Keep the latest available record for each serial number and save the cleaned register to Supabase?`
+        )){
+          await upsertCollection('laptops',cleaned);
+          showDatabaseMessage(`Laptop Register cleaned: ${cleaned.length} unique serials; ${removed} duplicates removed.`);
+        }else{
+          showDatabaseMessage(`Showing ${cleaned.length} unique serials locally. Supabase still has ${remote.length} records; admin confirmation is needed to save cleanup.`,true);
+        }
+      }else{
+        localStorage.setItem(def.key,JSON.stringify(cleaned));
+        laptops=cleaned;
+      }
+      localStorage.removeItem('officeLaptopStock_v1');
+      localStorage.removeItem('officeLaptopStock');
+      continue;
+    }
+
+    const legacyNames=def.collection==='employee_laptops'
+      ? ['employelaptops','employeelaptops','employeeLaptops','employee_laptops']
+      : def.collection==='employees' ? ['employee','employeelist'] : [];
+    const legacyRow=legacyNames.map(n=>byName.get(n)).find(r=>Array.isArray(r?.data)&&r.data.length);
+    const row=(canonicalRow&&Array.isArray(canonicalRow.data)&&canonicalRow.data.length)
+      ? canonicalRow : (legacyRow||canonicalRow);
+
+    if(row){
+      const remote=Array.isArray(row.data)?row.data:[];
+      let merged=remote;
+      if(!remote.length&&local.length)merged=local;
+      else if(remote.length&&local.length){
+        const keyOf=x=>String(x?.id||x?.serial||x?.number||x?.reference||
+          [x?.branch,x?.employee,x?.brand,x?.shippingDate,x?.returnDate].join('|')||JSON.stringify(x));
+        const seen=new Set(remote.map(keyOf));
+        merged=[...remote,...local.filter(x=>{const k=keyOf(x);if(seen.has(k))return false;seen.add(k);return true;})];
+      }
+      localStorage.setItem(def.key,JSON.stringify(merged));
+      if(currentRole==='admin'&&merged.length>remote.length)await upsertCollection(def.collection,merged);
+    }else{
+      if(local.length&&currentRole==='admin')await upsertCollection(def.collection,local);
+      else if(currentRole==='employee'||!local.length)localStorage.setItem(def.key,'[]');
+    }
+  }
+
+  laptops=loadData();
+  employees=readStore(EMP_KEY,[]);
+  couriers=readStore(COURIER_KEY,[]);
+  payrolls=readStore(PAYROLL_KEY,[]);
+  customers=loadCustomers();
+  employeeLaptops=normalizeEmployeeLaptopRecords(readStore(EMP_LAPTOP_KEY,[]));
+  if(currentRole==='admin'&&employeeLaptops.length)writeStore(EMP_LAPTOP_KEY,employeeLaptops);
+  quotations=readStore(QUOTE_KEY,[]);
+  invoices=readStore(INVOICE_KEY,[]);
+  replacements=readStore(REPLACEMENT_KEY,[]);
+}
+
+async function refreshApplicationData(){
+  const button=$('refreshAppButton');
+  if(button){button.disabled=true;button.textContent='Refreshing…';}
+  const wasSyncEnabled=remoteSyncEnabled;
+  try{
+    if(!supabaseClient||!currentRole)throw new Error('Please sign in to the shared database first.');
+    remoteSyncEnabled=false;
+    await loadCollectionsFromDatabase();
+    remoteSyncEnabled=wasSyncEnabled;
+    renderAll();
+    if(typeof renderDashboardTracking==='function')renderDashboardTracking();
+    renderCustomers();
+    refreshChallanLaptopOptions();
+    refreshCustomerDropdown();
+    renderReplacementModule();
+    if(typeof renderQuotationRegister==='function')renderQuotationRegister();
+    if(typeof renderQuotationTable==='function')renderQuotationTable();
+    if(typeof renderChallanTable==='function')renderChallanTable();
+    showDatabaseMessage('Refresh complete — latest shared records loaded.');
+  }catch(err){
+    remoteSyncEnabled=wasSyncEnabled;
+    console.error('Manual refresh failed:',err);
+    showDatabaseMessage('Refresh failed: '+(err.message||err),true);
+    alert('Could not refresh records from Supabase. '+(err.message||err));
+  }finally{
+    if(button){button.disabled=false;button.textContent='↻ Refresh Data';}
+  }
+}
+async function upsertCollection(collection,data){
+  if(!supabaseClient)throw new Error('Supabase is not configured.');
+  if(currentRole!=='admin')throw new Error('Only an admin can upload or modify shared records.');
+  const previous=remoteSyncQueues[collection]||Promise.resolve();
+  const next=previous.catch(()=>{}).then(async()=>{
+    const {error}=await supabaseClient.from('app_records').upsert(
+      {collection,record_id:'all',data,updated_at:new Date().toISOString()},
+      {onConflict:'collection,record_id'}
+    );
+    if(error)throw error;
+  });
+  remoteSyncQueues[collection]=next;
+  await next;
+}
+function installStorageSync(){
+  if(storageSyncInstalled)return;
+  storageSyncInstalled=true;
+  const originalSet=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(key,value){
+    originalSet.call(this,key,value);
+    if(this!==window.localStorage||!remoteSyncEnabled||currentRole!=='admin')return;
+    const def=SUPABASE_COLLECTIONS().find(x=>x.key===key);
+    if(!def)return;
+    try{
+      const data=JSON.parse(value);
+      if(!Array.isArray(data))return;
+      upsertCollection(def.collection,data)
+        .then(()=>showDatabaseMessage('Saved to Supabase: '+def.collection))
+        .catch(err=>showDatabaseMessage('Database save failed for '+def.collection+': '+(err.message||err),true));
+    }catch(err){showDatabaseMessage('Could not sync '+def.collection+': '+err.message,true);}
+  };
+}
+async function uploadAllLocalCollections(){
+  if(currentRole!=='admin'){alert('Only an admin can sync records to the database.');return;}
+  if(!supabaseClient){alert('Supabase is not configured in app.js.');return;}
+  if(!confirm('Upload this browser’s current records to Supabase? Existing records in each matching module will be replaced by this browser’s data. Download a backup first.'))return;
+  try{
+    remoteSyncEnabled=false;
+    for(const def of SUPABASE_COLLECTIONS())await upsertCollection(def.collection,safeReadArray(def.key));
+    remoteSyncEnabled=true;
+    showDatabaseMessage('All current browser records uploaded to Supabase.');
+    alert('Upload complete. Check Table Editor → app_records.');
+  }catch(err){
+    remoteSyncEnabled=true;
+    showDatabaseMessage('Upload failed: '+(err.message||err),true);
+    alert('Upload failed: '+(err.message||err));
+  }
+}
+async function finishSupabaseLogin(user){
+  currentRole=await getCurrentUserRole(user);
+  remoteSyncEnabled=false;
+  await loadCollectionsFromDatabase();
+  installStorageSync();
+  remoteSyncEnabled=true;
+  $('loginMessage').textContent='';
+  $('loginPage').classList.add('hidden');
+  $('appShell').classList.remove('hidden');
+  $('userBadge').textContent=`Signed in: ${currentRole} (${user.email||''})`;
+  document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('hidden',currentRole==='employee'&&b.dataset.view!=='customerFinder'));
+  document.querySelectorAll('.admin-only').forEach(el=>el.classList.toggle('hidden',currentRole!=='admin'));
+  showView(currentRole==='employee'?'customerFinder':'dashboard');
+  renderAll();
+  renderDashboardTracking();
+  renderCustomers();
+  refreshCustomerDropdown();
+  renderReplacementModule();
+  if(typeof renderQuotationRegister==='function')renderQuotationRegister();
+  if(typeof renderChallanTable==='function')renderChallanTable();
+  showDatabaseMessage('Connected to Supabase.');
+}
+async function initializeSupabaseSession(){
+  if(!supabaseClient){
+    $('loginMessage').textContent='Setup required: add your Supabase Project URL and Publishable key in app.js.';
+    return;
+  }
+  const {data,error}=await supabaseClient.auth.getSession();
+  if(error){$('loginMessage').textContent='Could not check Supabase session: '+error.message;return;}
+  if(data.session){
+    try{await finishSupabaseLogin(data.session.user);}
+    catch(err){
+      console.error(err);
+      $('loginMessage').textContent=err.message||'Could not load your shared database records.';
+      await supabaseClient.auth.signOut();
+    }
+  }
+}
 /* ===== DOS ELECTRONICS TALLY PRIME INTEGRATION =====
    Uses the existing invoice records. Posting is deliberately manual and admin-only.
    The local Node connector is required on the Windows PC running TallyPrime.
@@ -1740,6 +1999,20 @@ function refreshInvoiceReferenceOptions(){
   const list=$('invoiceReferenceOptions');if(!list)return;
   const refs=[...(quotations||[]).map(x=>x.number),...readStore('dosElectronicsDeliveryChallans_v1',[]).map(x=>x.number),...(invoices||[]).filter(x=>x.type==='purchase').map(x=>x.number)];
   list.innerHTML=[...new Set(refs.filter(Boolean))].map(x=>`<option value="${escAttr(x)}"></option>`).join('');
+}
+function refreshInvoiceLaptopOptions(){const el=$('invoiceLaptopPicker');if(!el)return;const old=el.value;const available=(laptops||[]).filter(x=>['In Stock','Dispatched','Issued'].includes(String(x.status||'').trim()));el.innerHTML='<option value="">Select laptop by serial number</option>'+available.map(x=>`<option value="${escAttr(x.id)}">${esc(x.serial||'No Serial')} · ${esc([x.brand,x.model].filter(Boolean).join(' '))} · ${esc(x.status||'')}</option>`).join('');if(available.some(x=>x.id===old))el.value=old;}
+function addSelectedLaptopToInvoice(){const id=$('invoiceLaptopPicker')?.value;if(!id){alert('Select a laptop from the Laptop Register first.');return;}const laptop=laptops.find(x=>x.id===id);if(!laptop)return;const serial=String(laptop.serial||'').trim();if(serial&&invoiceItems.some(x=>String(x.details||'').includes(serial))){alert('This laptop serial number is already added to the invoice.');return;}invoiceItems.push({description:[laptop.brand,laptop.model,laptop.generation].filter(Boolean).join(' ')||'Laptop',details:[serial?'Serial No.: '+serial:'',laptop.specs||''].filter(Boolean).join(' · '),hsn:'',qty:1,unit:'nos',rate:Number(laptop.sellingPrice)||0,gstRate:18});renderInvoiceItems();$('invoiceLaptopPicker').value='';}
+function loadInvoiceFromQuotation(){if($('invoiceType').value!=='sales'){alert('Quotation details can be loaded into a Sales Invoice.');return;}const ref=$('invoiceReference').value.trim();if(!ref){alert('Enter or select a quotation number in Reference No. first.');return;}const q=(quotations||[]).find(x=>String(x.number||'').toLowerCase()===ref.toLowerCase());if(!q){alert('No saved quotation was found with number '+ref+'.');return;}const c=customers.find(x=>x.id===q.customerId)||customers.find(x=>String(x.name||'').toLowerCase()===String(q.customerName||'').toLowerCase());if(c){$('invoiceParty').value=c.id;$('invoicePartyAddress').value=q.customerAddress||c.address||'';$('invoicePartyGSTIN').value=q.customerGSTIN||c.gstin||'';const st=stateFromGSTIN($('invoicePartyGSTIN').value);$('invoiceBuyerState').value=st.name;$('invoiceBuyerStateCode').value=st.code;if(st.code)setInvoiceTaxTypeFromState();}else{$('invoicePartyAddress').value=q.customerAddress||'';$('invoicePartyGSTIN').value=q.customerGSTIN||'';}if(q.taxType)$('invoiceTaxType').value=q.taxType;invoiceItems=(q.items||[]).map(v=>({description:v.description||'',details:'',hsn:'',qty:Number(v.qty)||1,unit:'nos',rate:Number(v.rate)||0,gstRate:18}));if(!invoiceItems.length)invoiceItems=[{description:'',details:'',hsn:'',qty:1,unit:'nos',rate:0,gstRate:18}];$('invoiceReference').value=q.number||ref;$('invoiceReferenceDate').value=q.date||'';renderInvoiceItems();alert('Quotation details loaded. Verify HSN/SAC, GST rates and final prices before saving the tax invoice.');}
+function loadInvoiceFromDeliveryChallan(){
+  if($('invoiceType').value!=='sales'){alert('Delivery Challan details can be loaded into a Sales Invoice.');return;}
+  const ref=$('invoiceReference').value.trim();if(!ref){alert('Enter or select a Delivery Challan number in Reference No. first.');return;}
+  const rows=readStore('dosElectronicsDeliveryChallans_v1',[]),dc=rows.find(x=>String(x.number||'').toLowerCase()===ref.toLowerCase());
+  if(!dc){alert('No saved Delivery Challan was found with number '+ref+'. The reference may be a quotation number instead.');return;}
+  const customer=customers.find(c=>c.id===dc.customerId)||customers.find(c=>String(c.name||'').toLowerCase()===String(dc.customer||'').toLowerCase());
+  if(customer){$('invoiceParty').value=customer.id;$('invoicePartyAddress').value=dc.address||customer.address||'';$('invoicePartyGSTIN').value=customer.gstin||'';const st=stateFromGSTIN(customer.gstin);$('invoiceBuyerState').value=st.name;$('invoiceBuyerStateCode').value=st.code;setInvoiceTaxTypeFromState();}
+  else{$('invoicePartyAddress').value=dc.address||'';}
+  $('invoiceReference').value=dc.number||ref;$('invoiceReferenceDate').value=dc.date||'';$('invoiceDeliveryNote').value=dc.number||'';$('invoiceDeliveryNoteDate').value=dc.date||'';$('invoiceDestination').value=dc.shipTo||'';$('invoiceDispatchedThrough').value=dc.shipment||'';
+  invoiceItems=[{description:dc.description||'Laptop / Computer',details:dc.serial?'Serial No.: '+dc.serial:'',hsn:'',qty:Number(dc.quantity)||1,unit:'nos',rate:Number(dc.rate)||0,gstRate:18}];renderInvoiceItems();alert('Delivery Challan details loaded. Verify HSN/SAC, rate and GST rate before saving the invoice.');
 }
 
 document.querySelectorAll('.nav[data-view="invoices"]').forEach(b=>b.addEventListener('click',refreshInvoiceReferenceOptions));
