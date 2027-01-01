@@ -1615,11 +1615,43 @@ function numberToWords(num){if(!num)return 'Zero';const a=['','One','Two','Three
    customers are never overwritten. OAuth secrets remain on the companion server.
 */
 const ZOHO_SERVER_KEY='dosElectronicsZohoBooksServerUrl_v1';
+const ZOHO_DEFAULT_SERVER='https://dos-electronics-zoho-server.onrender.com';
 let zohoAutoSyncTimer=null,zohoSyncBusy=false;
-function zohoServerUrl(){return String(localStorage.getItem(ZOHO_SERVER_KEY)||'').trim().replace(/\/$/,'')}
-function setZohoServerUrl(){if(currentRole!=='admin')return;const current=zohoServerUrl();const value=prompt('Enter your secure Zoho Books integration server URL (HTTPS):',current);if(value===null)return;const clean=value.trim().replace(/\/$/,'');if(clean&&!/^https:\/\//i.test(clean)){alert('Please enter an HTTPS URL.');return}if(clean)localStorage.setItem(ZOHO_SERVER_KEY,clean);else localStorage.removeItem(ZOHO_SERVER_KEY);renderZohoSyncStatus('Server URL saved.');}
-function renderZohoSyncStatus(message){const el=$('zohoSyncStatus');if(el)el.textContent=message||'Zoho Books: '+(zohoServerUrl()?'Ready to connect':'Server URL not configured');}
-function connectZohoBooks(){if(currentRole!=='admin'){alert('Only an admin can connect Zoho Books.');return}const base=zohoServerUrl();if(!base){setZohoServerUrl();if(!zohoServerUrl())return}const url=zohoServerUrl()+'/api/zoho/auth';window.open(url,'_blank','noopener');renderZohoSyncStatus('Complete Zoho authorization in the new tab, then click Sync Now.');}
+// Accept either a server base URL or an accidentally pasted endpoint, but store only the base.
+function normalizeZohoServerUrl(value){
+ let clean=String(value||'').trim();
+ while(clean.endsWith('/'))clean=clean.slice(0,-1);
+ for(const suffix of ['/api/zoho/auth','/api/zoho/sync','/api/zoho/status','/api/zoho/callback','/api/zoho']){
+   while(clean.toLowerCase().endsWith(suffix))clean=clean.slice(0,-suffix.length);
+ }
+ while(clean.endsWith('/'))clean=clean.slice(0,-1);
+ return clean;
+}
+function zohoServerUrl(){
+ const saved=normalizeZohoServerUrl(localStorage.getItem(ZOHO_SERVER_KEY)||'');
+ return saved||ZOHO_DEFAULT_SERVER;
+}
+function setZohoServerUrl(){
+ if(currentRole!=='admin')return;
+ const current=zohoServerUrl();
+ const value=prompt('Enter your Zoho Books integration SERVER BASE URL (do not add /api/zoho/auth):',current);
+ if(value===null)return;
+ const clean=normalizeZohoServerUrl(value);
+ if(clean&&!clean.toLowerCase().startsWith('https://')){alert('Please enter an HTTPS server base URL.');return}
+ if(clean)localStorage.setItem(ZOHO_SERVER_KEY,clean);else localStorage.removeItem(ZOHO_SERVER_KEY);
+ renderZohoSyncStatus('Zoho server URL saved: '+zohoServerUrl());
+}
+function renderZohoSyncStatus(message){
+ const el=$('zohoSyncStatus');
+ if(el)el.textContent=message||'Zoho Books: '+zohoServerUrl();
+}
+function connectZohoBooks(){
+ if(currentRole!=='admin'){alert('Only an admin can connect Zoho Books.');return}
+ const base=zohoServerUrl();
+ const url=base+'/api/zoho/auth';
+ window.open(url,'_blank','noopener');
+ renderZohoSyncStatus('Complete Zoho authorization in the new tab, then click Sync Now.');
+}
 function zohoNormalize(value){return String(value||'').trim().toLowerCase().replace(/[^a-z0-9]/g,'')}
 function zohoMapEstimate(x){
  const lines=Array.isArray(x.line_items)?x.line_items:[];
