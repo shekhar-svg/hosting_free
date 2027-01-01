@@ -52,6 +52,10 @@ const SUPABASE_COLLECTIONS = () => [
   { key: REPLACEMENT_KEY, collection: 'replacements' },
   { key: SUPPLIER_KEY, collection: 'suppliers' },
   { key: PURCHASE_KEY, collection: 'purchases' },
+  // Tally XML imports must be shared across browsers/devices via Supabase.
+  { key: 'dosElectronicsTallyImportedData_v1', collection: 'tally_imported_vouchers' },
+  { key: 'dosElectronicsTallyImportedData_v1_outstanding', collection: 'tally_outstanding' },
+  { key: 'dosElectronicsTallyImportedData_v1_masters', collection: 'tally_ledger_masters' },
   { key: 'dosElectronicsDeliveryChallans_v1', collection: 'delivery_challans' },
   { key: 'dosElectronicsUpcomingLaptopDispatch_v1', collection: 'upcoming_laptop_dispatches' },
   { key: 'dosElectronicsExitLaptopCollection_v1', collection: 'exit_laptop_collections' }
