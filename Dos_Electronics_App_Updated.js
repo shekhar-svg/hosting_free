@@ -27,7 +27,7 @@ function notifyBossAboutDirectDispatch(laptop, recipient, dispatchDate) {
 // Supabase project settings: paste your Project URL and Publishable key below. Never use a secret/service-role key here.
 const SUPABASE_URL='https://vxukuuyglinpsrnlfvor.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_egqYq3Sx4QzqsTVPu2sgiA_hc-evDm6';
-const supabaseClient=(window.supabase&&SUPABASE_URL.startsWith('https://')&&SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_'))?window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}}):null;
+const supabaseClient=(window.supabase&&SUPABASE_URL.startsWith('https://')&&SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_'))?window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}):null;
 let remoteSyncEnabled=false,remoteSyncQueues={},storageSyncInstalled=false;
 let currentRole=null,editingId=null,laptops=loadData();
 const EMP_KEY='dosElectronicsEmployees_v1',COURIER_KEY='dosElectronicsCouriers_v1',PAYROLL_KEY='dosElectronicsPayroll_v1',CUSTOMER_KEY='dosElectronicsCustomers_v1';
@@ -2231,16 +2231,28 @@ async function finishSupabaseLogin(user){
   startZohoBooksAutoSync();
 }
 async function initializeSupabaseSession(){
-  // Always require an explicit sign-in after a page reload. Do not restore a
-  // previously saved Supabase session and never reveal the app before login.
+  // Restore the existing Supabase login after the Zoho OAuth redirect/reload.
+  // Supabase persists the session in browser localStorage and refreshes tokens.
   currentRole=null;
   remoteSyncEnabled=false;
   $('appShell').classList.add('hidden');
   $('loginPage').classList.remove('hidden');
   if(!supabaseClient){
     $('loginMessage').textContent='Setup required: add your Supabase Project URL and Publishable key in app.js.';
-  }else{
+    return;
+  }
+  $('loginMessage').textContent='Restoring your secure login…';
+  try{
+    const {data,error}=await supabaseClient.auth.getSession();
+    if(error)throw error;
+    if(data?.session?.user){
+      await finishSupabaseLogin(data.session.user);
+      return;
+    }
     $('loginMessage').textContent='Please sign in to continue.';
+  }catch(err){
+    console.error('Could not restore Dos Electronics login session:',err);
+    $('loginMessage').textContent='Your login session could not be restored. Please sign in again.';
   }
 }
 /* ===== DOS ELECTRONICS TALLY PRIME INTEGRATION =====
