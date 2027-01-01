@@ -27,7 +27,7 @@ function notifyBossAboutDirectDispatch(laptop, recipient, dispatchDate) {
 // Supabase project settings: paste your Project URL and Publishable key below. Never use a secret/service-role key here.
 const SUPABASE_URL='https://vxukuuyglinpsrnlfvor.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_egqYq3Sx4QzqsTVPu2sgiA_hc-evDm6';
-const supabaseClient=(window.supabase&&SUPABASE_URL.startsWith('https://')&&SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_'))?window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}):null;
+const supabaseClient=(window.supabase&&SUPABASE_URL.startsWith('https://')&&SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_'))?window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}}):null;
 let remoteSyncEnabled=false,remoteSyncQueues={},storageSyncInstalled=false;
 let currentRole=null,editingId=null,laptops=loadData();
 const EMP_KEY='dosElectronicsEmployees_v1',COURIER_KEY='dosElectronicsCouriers_v1',PAYROLL_KEY='dosElectronicsPayroll_v1',CUSTOMER_KEY='dosElectronicsCustomers_v1';
@@ -1615,43 +1615,11 @@ function numberToWords(num){if(!num)return 'Zero';const a=['','One','Two','Three
    customers are never overwritten. OAuth secrets remain on the companion server.
 */
 const ZOHO_SERVER_KEY='dosElectronicsZohoBooksServerUrl_v1';
-const ZOHO_DEFAULT_SERVER='https://dos-electronics-zoho-server.onrender.com';
 let zohoAutoSyncTimer=null,zohoSyncBusy=false;
-// Accept either a server base URL or an accidentally pasted endpoint, but store only the base.
-function normalizeZohoServerUrl(value){
- let clean=String(value||'').trim();
- while(clean.endsWith('/'))clean=clean.slice(0,-1);
- for(const suffix of ['/api/zoho/auth','/api/zoho/sync','/api/zoho/status','/api/zoho/callback','/api/zoho']){
-   while(clean.toLowerCase().endsWith(suffix))clean=clean.slice(0,-suffix.length);
- }
- while(clean.endsWith('/'))clean=clean.slice(0,-1);
- return clean;
-}
-function zohoServerUrl(){
- const saved=normalizeZohoServerUrl(localStorage.getItem(ZOHO_SERVER_KEY)||'');
- return saved||ZOHO_DEFAULT_SERVER;
-}
-function setZohoServerUrl(){
- if(currentRole!=='admin')return;
- const current=zohoServerUrl();
- const value=prompt('Enter your Zoho Books integration SERVER BASE URL (do not add /api/zoho/auth):',current);
- if(value===null)return;
- const clean=normalizeZohoServerUrl(value);
- if(clean&&!clean.toLowerCase().startsWith('https://')){alert('Please enter an HTTPS server base URL.');return}
- if(clean)localStorage.setItem(ZOHO_SERVER_KEY,clean);else localStorage.removeItem(ZOHO_SERVER_KEY);
- renderZohoSyncStatus('Zoho server URL saved: '+zohoServerUrl());
-}
-function renderZohoSyncStatus(message){
- const el=$('zohoSyncStatus');
- if(el)el.textContent=message||'Zoho Books: '+zohoServerUrl();
-}
-function connectZohoBooks(){
- if(currentRole!=='admin'){alert('Only an admin can connect Zoho Books.');return}
- const base=zohoServerUrl();
- const url=base+'/api/zoho/auth';
- window.open(url,'_blank','noopener');
- renderZohoSyncStatus('Complete Zoho authorization in the new tab, then click Sync Now.');
-}
+function zohoServerUrl(){return String(localStorage.getItem(ZOHO_SERVER_KEY)||'').trim().replace(/\/$/,'')}
+function setZohoServerUrl(){if(currentRole!=='admin')return;const current=zohoServerUrl();const value=prompt('Enter your secure Zoho Books integration server URL (HTTPS):',current);if(value===null)return;const clean=value.trim().replace(/\/$/,'');if(clean&&!/^https:\/\//i.test(clean)){alert('Please enter an HTTPS URL.');return}if(clean)localStorage.setItem(ZOHO_SERVER_KEY,clean);else localStorage.removeItem(ZOHO_SERVER_KEY);renderZohoSyncStatus('Server URL saved.');}
+function renderZohoSyncStatus(message){const el=$('zohoSyncStatus');if(el)el.textContent=message||'Zoho Books: '+(zohoServerUrl()?'Ready to connect':'Server URL not configured');}
+function connectZohoBooks(){if(currentRole!=='admin'){alert('Only an admin can connect Zoho Books.');return}const base=zohoServerUrl();if(!base){setZohoServerUrl();if(!zohoServerUrl())return}const url=zohoServerUrl()+'/api/zoho/auth';window.open(url,'_blank','noopener');renderZohoSyncStatus('Complete Zoho authorization in the new tab, then click Sync Now.');}
 function zohoNormalize(value){return String(value||'').trim().toLowerCase().replace(/[^a-z0-9]/g,'')}
 function zohoMapEstimate(x){
  const lines=Array.isArray(x.line_items)?x.line_items:[];
@@ -1685,6 +1653,50 @@ function renderQuotationTotals(){const el=$('qTotals');if(!el)return;const a=quo
 function saveQuotation(){if(currentRole!=='admin'){alert('Only an admin can save quotations.');return}const c=customers.find(x=>x.id===$('qCustomer').value);if(!c){alert('Please select a customer from Customer Management.');return}if(!quotationItems.some(x=>x.description.trim()&&Number(x.qty)>0)){alert('Add at least one item with description and quantity.');return}const number=$('qNumber').value||quotationNextNumber();if(quotations.some(q=>q.number===number)){alert('This quotation number already exists. Click New Quotation.');return}const q={id:makeId('QTN'),number,date:$('qDate').value||todayISO(),customerId:c.id,customerName:c.name,customerAddress:c.address||'',customerGSTIN:c.gstin||'',taxType:$('qTaxType').value,template:$('qTemplate')?.value||'corporate-blue',items:quotationItems.map(x=>({description:x.description.trim(),qty:Number(x.qty)||0,rate:Number(x.rate)||0})),notes:$('qNotes').value.trim(),terms:$('qTerms').value.trim(),amounts:quoteAmounts(),createdAt:new Date().toISOString()};quotations.unshift(q);if(!writeStore(QUOTE_KEY,quotations)){quotations.shift();return}renderQuotationRegister();alert('Quotation saved successfully.');resetQuotation()}
 function renderQuotationRegister(){const host=$('qRegister');if(!host)return;const term=($('qSearch')?.value||'').trim().toLowerCase(),list=quotations.filter(q=>[q.number,q.customerName,q.date,q.status].join(' ').toLowerCase().includes(term));host.innerHTML=list.length?'<div class="tablewrap"><table><thead><tr><th>Quotation No.</th><th>Date</th><th>Customer</th><th>Status / Source</th><th>Total</th><th>Actions</th></tr></thead><tbody>'+list.map(q=>`<tr><td>${esc(q.number)}</td><td>${esc(q.date)}</td><td>${esc(q.customerName)}</td><td>${esc(q.status||'Local')} ${q.source==='Zoho Books'?'· Zoho Books':''}</td><td>${money(q.amounts?.total||0)}</td><td><div class="actions"><button type="button" class="light" onclick="printSavedQuotation('${escAttr(q.id)}')">Print</button>${q.source==='Zoho Books'?'<span class="muted">Synced</span>':`<button type="button" class="danger" onclick="deleteQuotation('${escAttr(q.id)}')">Delete</button>`}</div></td></tr>`).join('')+'</tbody></table></div>':'<div class="empty">No saved quotations yet.</div>'}
 function deleteQuotation(id){if(currentRole!=='admin'||!confirm('Delete this quotation?'))return;const old=quotations;quotations=quotations.filter(q=>q.id!==id);if(writeStore(QUOTE_KEY,quotations))renderQuotationRegister();else quotations=old}
+function exportQuotationsCSV(){
+ if(currentRole!=='admin'){alert('Only an admin can export quotations.');return;}
+ if(!quotations.length){alert('There are no quotations to export.');return;}
+ const headers=['Quotation Number','Date','Expiry Date','Customer Name','Customer Address','Customer GSTIN','Status','Source','Zoho Estimate ID','Reference Number','Tax Type','Subtotal','CGST','SGST','IGST','Total','Notes','Terms','Items JSON'];
+ const rows=quotations.map(q=>[q.number,q.date,q.expiryDate,q.customerName,q.customerAddress,q.customerGSTIN,q.status,q.source,q.zohoEstimateId,q.referenceNumber,q.taxType,q.amounts?.subtotal??0,q.amounts?.cgst??0,q.amounts?.sgst??0,q.amounts?.igst??0,q.amounts?.total??0,q.notes,q.terms,JSON.stringify(Array.isArray(q.items)?q.items:[])]);
+ const csv=[headers,...rows].map(row=>row.map(csvCell).join(',')).join('\r\n');
+ download('Dos_Electronics_Quotations.csv',csv,'text/csv;charset=utf-8');
+}
+function importQuotationsCSV(event){
+ const input=event?.target;if(currentRole!=='admin'){if(input)input.value='';alert('Only an admin can import quotations.');return;}
+ const file=input?.files?.[0];if(!file)return;
+ const reader=new FileReader();
+ reader.onload=()=>{try{
+  const grid=parseCSV(String(reader.result||'').replace(/^\ufeff/,''));if(grid.length<2)throw new Error('The CSV file has no quotation rows.');
+  const headers=grid[0].map(x=>String(x||'').trim().toLowerCase());
+  const col=(row,...names)=>{for(const name of names){const i=headers.indexOf(name.toLowerCase());if(i>=0)return row[i]??'';}return '';};
+  const parsed=[];let invalid=0;
+  for(const row of grid.slice(1)){if(!row.some(v=>String(v||'').trim()))continue;
+   const number=String(col(row,'Quotation Number','number','estimate_number')).trim();
+   const customerName=String(col(row,'Customer Name','customer_name','customer')).trim();
+   if(!number||!customerName){invalid++;continue;}
+   let items=[];const rawItems=col(row,'Items JSON','items_json','items');
+   if(rawItems){try{const v=JSON.parse(rawItems);if(Array.isArray(v))items=v;}catch{}}
+   if(!items.length){const desc=String(col(row,'Item Description','description')).trim();if(desc)items=[{description:desc,qty:Number(col(row,'Quantity','qty'))||1,rate:Number(col(row,'Rate','Unit Price','rate'))||0}];}
+   const subtotal=Number(col(row,'Subtotal','sub_total'))||items.reduce((sum,it)=>sum+(Number(it.qty)||0)*(Number(it.rate)||0),0);
+   const total=Number(col(row,'Total','total_amount'))||subtotal;
+   const q={id:String(col(row,'ID','id')).trim()||makeId('QTN'),zohoEstimateId:String(col(row,'Zoho Estimate ID','zoho_estimate_id')).trim(),source:String(col(row,'Source','source')).trim(),number,date:String(col(row,'Date','date')).trim(),expiryDate:String(col(row,'Expiry Date','expiry_date')).trim(),customerId:'',customerName,customerAddress:String(col(row,'Customer Address','customer_address')).trim(),customerGSTIN:String(col(row,'Customer GSTIN','customer_gstin','gstin')).trim(),status:String(col(row,'Status','status')).trim(),referenceNumber:String(col(row,'Reference Number','reference_number')).trim(),taxType:String(col(row,'Tax Type','tax_type')).trim()||'none',template:'corporate-blue',items,notes:String(col(row,'Notes','notes')).trim(),terms:String(col(row,'Terms','terms')).trim(),amounts:{subtotal,cgst:Number(col(row,'CGST','cgst'))||0,sgst:Number(col(row,'SGST','sgst'))||0,igst:Number(col(row,'IGST','igst'))||0,total},createdAt:new Date().toISOString()};
+   parsed.push(q);
+  }
+  if(!parsed.length)throw new Error('No valid quotation rows found. Required columns: Quotation Number and Customer Name.');
+  const byZoho=new Map(quotations.filter(q=>q.zohoEstimateId).map(q=>[String(q.zohoEstimateId),q]));
+  const byNumber=new Map(quotations.map(q=>[String(q.number||'').trim().toLowerCase(),q]));
+  let added=0,updated=0,duplicates=0;
+  for(const q of parsed){const old=(q.zohoEstimateId&&byZoho.get(q.zohoEstimateId))||byNumber.get(q.number.toLowerCase());
+   if(old){if(q.zohoEstimateId&&old.zohoEstimateId===q.zohoEstimateId){const merged={...old,...q,id:old.id,customerId:old.customerId||''};const ix=quotations.findIndex(x=>x.id===old.id);if(ix>=0)quotations[ix]=merged;byNumber.set(q.number.toLowerCase(),merged);updated++;}else duplicates++;}
+   else{quotations.push(q);byNumber.set(q.number.toLowerCase(),q);if(q.zohoEstimateId)byZoho.set(q.zohoEstimateId,q);added++;}
+  }
+  quotations.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+  if(!writeStore(QUOTE_KEY,quotations))throw new Error('Could not save quotations. Check available browser storage.');
+  renderQuotationRegister();
+  alert(`Quotation import completed.\nNew quotations: ${added}\nUpdated matching Zoho quotations: ${updated}\nSkipped duplicates: ${duplicates}\nInvalid rows: ${invalid}\n\nCustomer Management was not changed.`);
+ }catch(err){console.error('Quotation CSV import failed',err);alert('Quotation import failed: '+(err.message||err));}finally{if(input)input.value='';}};
+ reader.readAsText(file);
+}
 function printQuotation(){const c=customers.find(x=>x.id===$('qCustomer').value);if(!c){alert('Select a customer first.');return}printQuotationRecord({number:$('qNumber').value||quotationNextNumber(),date:$('qDate').value||todayISO(),customerName:c.name,customerAddress:c.address||'',customerGSTIN:c.gstin||'',template:$('qTemplate')?.value||'corporate-blue',items:quotationItems,notes:$('qNotes').value,terms:$('qTerms').value,amounts:quoteAmounts()})}
 function printSavedQuotation(id){const q=quotations.find(x=>x.id===id);if(q)printQuotationRecord(q)}
 function printQuotationRecord(q){
@@ -2231,28 +2243,16 @@ async function finishSupabaseLogin(user){
   startZohoBooksAutoSync();
 }
 async function initializeSupabaseSession(){
-  // Restore the existing Supabase login after the Zoho OAuth redirect/reload.
-  // Supabase persists the session in browser localStorage and refreshes tokens.
+  // Always require an explicit sign-in after a page reload. Do not restore a
+  // previously saved Supabase session and never reveal the app before login.
   currentRole=null;
   remoteSyncEnabled=false;
   $('appShell').classList.add('hidden');
   $('loginPage').classList.remove('hidden');
   if(!supabaseClient){
     $('loginMessage').textContent='Setup required: add your Supabase Project URL and Publishable key in app.js.';
-    return;
-  }
-  $('loginMessage').textContent='Restoring your secure login…';
-  try{
-    const {data,error}=await supabaseClient.auth.getSession();
-    if(error)throw error;
-    if(data?.session?.user){
-      await finishSupabaseLogin(data.session.user);
-      return;
-    }
+  }else{
     $('loginMessage').textContent='Please sign in to continue.';
-  }catch(err){
-    console.error('Could not restore Dos Electronics login session:',err);
-    $('loginMessage').textContent='Your login session could not be restored. Please sign in again.';
   }
 }
 /* ===== DOS ELECTRONICS TALLY PRIME INTEGRATION =====
